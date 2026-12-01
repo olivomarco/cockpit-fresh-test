@@ -52,3 +52,19 @@ form.addEventListener("submit", async (event) => {
 });
 
 refresh();
+
+const themeBtn = document.getElementById("theme-toggle");
+let theme = loadTheme(window.localStorage);
+
+function applyTheme() {
+  document.documentElement.dataset.theme = theme;
+  themeBtn.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+}
+
+themeBtn.addEventListener("click", () => {
+  theme = toggleTheme(theme);
+  saveTheme(window.localStorage, theme);
+  applyTheme();
+});
+
+applyTheme();

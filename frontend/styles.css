@@ -14,6 +14,17 @@ main {
   box-shadow: 0 8px 24px #4424771a;
 }
 
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+#theme-toggle {
+  background: #4d2bb6;
+}
+
 h1 {
   color: #4d2bb6;
 }
@@ -87,4 +98,35 @@ li span {
 .done {
   text-decoration: line-through;
   color: #6b627a;
+}
+
+[data-theme="dark"] body {
+  color: #ece6fa;
+  background: #181326;
+}
+
+[data-theme="dark"] main {
+  background: #231b38;
+  border-top-color: #a58cff;
+  box-shadow: none;
+}
+
+[data-theme="dark"] h1 {
+  color: #c9b8ff;
+}
+
+[data-theme="dark"] #new-title {
+  background: #181326;
+  color: #ece6fa;
+  border-color: #9a8cc0;
+}
+
+[data-theme="dark"] .done {
+  color: #b3a8cc;
+}
+
+[data-theme="dark"] button:focus-visible,
+[data-theme="dark"] #new-title:focus-visible,
+[data-theme="dark"] #todo-list input[type="checkbox"]:focus-visible {
+  outline-color: #c9b8ff;
 }
