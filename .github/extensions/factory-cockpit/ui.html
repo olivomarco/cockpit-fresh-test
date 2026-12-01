@@ -1,0 +1,1582 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Factory cockpit</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --fg: #1f2328; --muted: #59636e; --subtle: #818b98; --bg: #ffffff; --canvas: #f6f8fa; --card: #ffffff;
+    --line: #d1d9e0; --line-soft: #e6ebf0; --hover: #f3f5f8; --accent: #0969da; --accent-fg: #ffffff; --accent-soft: #ddf4ff;
+    --ok: #1a7f37; --ok-soft: #dafbe1; --warn: #9a6700; --warn-soft: #fff8c5; --bad: #cf222e; --bad-soft: #ffebe9;
+    --purple: #8250df; --orange: #bc4c00; --teal: #1b7c83; --gray: #6e7781;
+    --shadow: 0 1px 0 rgba(31,35,40,.04), 0 1px 3px rgba(31,35,40,.08);
+    --shadow-lg: 0 8px 24px rgba(66,74,83,.18);
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fg: #e6edf3; --muted: #9198a1; --subtle: #6e7681; --bg: #0d1117; --canvas: #010409; --card: #151b23;
+      --line: #3d444d; --line-soft: #262c36; --hover: #1d242e; --accent: #4493f8; --accent-fg: #ffffff; --accent-soft: #121d2f;
+      --ok: #3fb950; --ok-soft: #12261e; --warn: #d29922; --warn-soft: #272115; --bad: #f85149; --bad-soft: #25171c;
+      --purple: #ab7df8; --orange: #f0883e; --teal: #39c5cf; --gray: #9198a1;
+      --shadow: 0 0 0 1px rgba(0,0,0,0); --shadow-lg: 0 8px 24px rgba(1,4,9,.75);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; color: var(--fg); background: var(--canvas); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  svg { flex: none; }
+  .mono { font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace; font-size: 11.5px; }
+
+  /* Header */
+  header { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(180%) blur(12px); border-bottom: 1px solid var(--line); }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px 8px; }
+  .logo { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: linear-gradient(135deg, #6e40c9, #0969da); color: #fff; box-shadow: var(--shadow); }
+  .brand { min-width: 0; flex: 1; }
+  .brand h1 { margin: 0; font-size: 14px; font-weight: 600; letter-spacing: -.01em; }
+  .brand .sub { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; }
+  .brand .sub a { text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+  .brand .sub a:hover { color: var(--accent); }
+  .live { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); animation: pulse 2.4s infinite; }
+  .live.stale { background: var(--subtle); animation: none; }
+  .live.err { background: var(--bad); animation: none; }
+  @keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); } 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  .tools { display: flex; align-items: center; gap: 4px; }
+  .fstat { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 24px; margin-right: 4px; padding: 0 9px; border: 1px solid var(--line-soft); border-radius: 999px; background: var(--card); color: var(--muted); font-size: 11.5px; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .fstat b { color: var(--fg); font-weight: 600; }
+  .fstat .sep { width: 1px; height: 12px; background: var(--line); }
+  .fstat.warn { border-color: color-mix(in srgb, var(--warn) 45%, transparent); background: var(--warn-soft); color: var(--warn); }
+  .fstat.bad { border-color: color-mix(in srgb, var(--bad) 45%, transparent); background: var(--bad-soft); color: var(--bad); }
+  .fstat.warn b, .fstat.bad b { color: inherit; }
+  .icon-btn { display: inline-grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--muted); cursor: pointer; text-decoration: none; }
+  .icon-btn:hover { background: var(--hover); color: var(--fg); border-color: var(--line-soft); }
+  .icon-btn.spin svg { animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .subbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 14px 8px; }
+  .tabs { display: flex; gap: 2px; padding: 3px; background: var(--canvas); border: 1px solid var(--line-soft); border-radius: 9px; }
+  .tab { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; }
+  .tab:hover { color: var(--fg); }
+  [hidden] { display: none !important; }
+  .tab.active { background: var(--card); color: var(--fg); box-shadow: var(--shadow), 0 0 0 1px var(--line-soft); }
+  .count { min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--line-soft); color: var(--muted); font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }
+  .count.alert { background: var(--bad); color: #fff; }
+  .search { position: relative; flex: 1 1 200px; min-width: 160px; display: flex; align-items: center; gap: 6px; padding: 0 8px; height: 30px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--subtle); }
+  .search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; }
+  .search .clear { display: inline-grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 5px; background: transparent; color: var(--subtle); cursor: pointer; }
+  .search .clear:hover { background: var(--hover); color: var(--fg); }
+  .linkbtn { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 500; cursor: pointer; }
+  .scope { display: flex; gap: 6px; }
+  .scope select { height: 30px; max-width: 220px; padding: 0 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
+  /* A narrowed view must not pass for the whole factory. */
+  .scope select.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .scope .chip { height: 30px; gap: 6px; padding: 0 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; }
+  .scope select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .linkbtn:hover { text-decoration: underline; }
+  .card.is-closed { background: color-mix(in srgb, var(--card) 70%, var(--canvas)); box-shadow: none; }
+  .card.is-closed .title { color: var(--muted); font-weight: 500; }
+  .badge.merged { background: color-mix(in srgb, var(--purple) 16%, transparent); color: var(--purple); }
+  kbd { font: 10px ui-monospace, monospace; padding: 1px 5px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; color: var(--muted); }
+
+  main { padding: 12px 14px 40px; max-width: 1100px; margin: 0 auto; }
+
+  /* Idea box */
+  .compose { max-width: calc(1100px - 28px); margin: 14px auto 0; padding: 10px 12px; border-radius: 12px; border: 1px solid transparent; background: linear-gradient(var(--card), var(--card)) padding-box, linear-gradient(135deg, color-mix(in srgb, #6e40c9 55%, var(--line)), color-mix(in srgb, var(--accent) 55%, var(--line))) border-box; box-shadow: var(--shadow); transition: box-shadow .15s; }
+  @media (max-width: 1128px) { .compose { margin: 14px 14px 0; } }
+  .compose:focus-within { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent), var(--shadow-lg); }
+  .compose-title { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .compose textarea { display: block; width: 100%; min-height: 44px; max-height: 240px; margin-top: 6px; padding: 0; border: 0; outline: 0; resize: none; background: transparent; color: var(--fg); font: inherit; font-size: 14px; line-height: 1.5; field-sizing: content; }
+  .compose textarea::placeholder { color: var(--subtle); }
+  .compose-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .compose-hint { flex: 1; min-width: 0; color: var(--subtle); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .compose .btn:disabled { cursor: not-allowed; }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--gray)); }
+
+  /* Sections */
+  .section { margin-bottom: 14px; }
+  .section > summary { list-style: none; display: flex; align-items: center; gap: 8px; padding: 6px 2px; cursor: pointer; user-select: none; position: sticky; top: var(--hdr, 104px); z-index: 2; background: var(--canvas); }
+  .section > summary::-webkit-details-marker { display: none; }
+  .section > summary .chev { color: var(--subtle); transition: transform .15s; }
+  .section:not([open]) > summary .chev { transform: rotate(-90deg); }
+  .section > summary h2 { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; }
+  .section > summary .hint { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px; }
+
+  /* Cards */
+  .card { position: relative; background: var(--card); border: 1px solid var(--line-soft); border-radius: var(--radius); padding: 10px 12px 10px 14px; box-shadow: var(--shadow); transition: border-color .15s, box-shadow .15s, transform .15s; overflow: visible; }
+  .card::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--c, transparent); }
+  .card:hover { border-color: var(--line); box-shadow: var(--shadow-lg); }
+  .card .top { display: flex; align-items: flex-start; gap: 8px; }
+  .card .title { flex: 1; min-width: 0; text-decoration: none; font-weight: 600; line-height: 1.35; }
+  .card .title:hover { color: var(--accent); }
+  .card .num, .focus .num, .mrow .num, .brow .num, .srow .num { color: var(--subtle); font-weight: 400; margin-right: 6px; }
+  .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+  .meta .item { display: inline-flex; align-items: center; gap: 4px; }
+  .label { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 8px; border-radius: 999px; border: 1px solid color-mix(in srgb, var(--lc) 45%, var(--line-soft)); background: color-mix(in srgb, var(--lc) 12%, transparent); color: var(--fg); font-size: 11.5px; font-weight: 500; }
+  .label i { width: 7px; height: 7px; border-radius: 50%; background: var(--lc); }
+  .badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .badge.ok { background: var(--ok-soft); color: var(--ok); } .badge.warn { background: var(--warn-soft); color: var(--warn); }
+  .badge.bad { background: var(--bad-soft); color: var(--bad); } .badge.info { background: var(--accent-soft); color: var(--accent); }
+  .badge.neutral { background: var(--line-soft); color: var(--muted); }
+  .avatars { display: inline-flex; }
+  .avatars img { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--card); margin-left: -5px; background: var(--line-soft); }
+  .avatars img:first-child { margin-left: 0; }
+
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer; white-space: nowrap; transition: background .12s, border-color .12s; }
+  .btn:hover { background: var(--hover); border-color: var(--subtle); }
+  .btn.primary { background: var(--accent); border-color: transparent; color: var(--accent-fg); box-shadow: inset 0 -1px 0 rgba(0,0,0,.12); }
+  .btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); }
+  .btn.success { background: var(--ok); border-color: transparent; color: #fff; }
+  .btn.danger { color: var(--bad); }
+  .btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+  .btn.ghost:hover { background: var(--hover); color: var(--fg); }
+  .btn:disabled { opacity: .55; cursor: progress; }
+  .btn:focus-visible, .icon-btn:focus-visible, .tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .spacer { flex: 1; }
+
+  .more { position: relative; }
+  .menu { position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 10; min-width: 170px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-lg); display: none; }
+  .more.open .menu { display: block; animation: pop .12s ease-out; }
+  .menu button { display: flex; width: 100%; align-items: center; gap: 8px; padding: 6px 8px; border: 0; border-radius: 6px; background: transparent; color: var(--fg); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+  .menu button:hover { background: var(--hover); }
+  .menu button.danger { color: var(--bad); }
+  @keyframes pop { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+
+  /* Specs */
+  .tickets { list-style: none; margin: 8px 0 0; padding: 0; }
+  .tickets li { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 6px; font-size: 12.5px; }
+  .tickets li:hover { background: var(--hover); }
+  .tickets a { flex: 1; min-width: 0; text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tickets a:hover { color: var(--accent); }
+  /* Finished reads as done through the check icon and muted text, not strikethrough (which reads as cancelled). */
+  .tickets .closed a { color: var(--muted); }
+  .st { width: 16px; height: 16px; display: grid; place-items: center; }
+  .tickets .sub { flex: none; color: var(--subtle); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+
+  /* Pull requests */
+  .diff { font-variant-numeric: tabular-nums; }
+  .diff .add { color: var(--ok); } .diff .del { color: var(--bad); }
+  .checks { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .checks span { display: inline-flex; align-items: center; gap: 5px; }
+  .verdict { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .verdict a.badge { text-decoration: none; }
+  .verdict a.badge:hover { box-shadow: 0 0 0 1px currentColor; }
+  .gate-note { margin-top: 8px; padding: 6px 8px; border-radius: 6px; background: var(--canvas); color: var(--muted); font-size: 12px; }
+
+  /* Threads */
+  .lede { margin: 2px 2px 10px; color: var(--muted); font-size: 12.5px; }
+  .stack { display: grid; gap: 8px; }
+  .verb { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: color-mix(in srgb, var(--c) 13%, transparent); color: var(--c); font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .card .title.thread-link { cursor: pointer; }
+  .card .ext { flex: none; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; color: var(--subtle); }
+  .card .ext:hover { background: var(--hover); color: var(--fg); }
+  .chip { display: inline-flex; align-items: center; height: 20px; max-width: 260px; padding: 0 8px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 11.5px; font-weight: 500; cursor: pointer; }
+  .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chip:hover { border-color: var(--accent); color: var(--accent); }
+  .chip.epic { border-color: color-mix(in srgb, var(--purple) 40%, var(--line-soft)); background: color-mix(in srgb, var(--purple) 10%, transparent); color: var(--purple); }
+  .chip:focus-visible, .fstat:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .track { display: inline-flex; align-items: center; gap: 6px; }
+  .track .dots { display: inline-flex; align-items: center; gap: 3px; }
+  .track i { width: 6px; height: 6px; border-radius: 50%; background: var(--line); }
+  .track i.past { background: var(--subtle); }
+  .track i.now { width: 8px; height: 8px; background: var(--c); }
+  .track b { color: var(--fg); font-weight: 600; }
+  .thread-head { padding: 2px 2px 16px; }
+  .crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .crumbs .btn { margin-left: -8px; }
+  .thread-head h2 { margin: 10px 0 0; font-size: 18px; font-weight: 600; line-height: 1.3; letter-spacing: -.01em; text-wrap: balance; }
+  .thread-head h2 a { text-decoration: none; }
+  .thread-head h2 a:hover { color: var(--accent); }
+  .steps { display: flex; margin: 16px 0 0; padding: 0; list-style: none; }
+  .steps li { position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--subtle); font-size: 12px; }
+  .steps li::before { content: ""; position: absolute; top: 5px; right: 50%; width: 100%; height: 2px; background: var(--line); }
+  .steps li:first-child::before { display: none; }
+  .steps li.past::before, .steps li.now::before { background: var(--subtle); }
+  .steps i { position: relative; z-index: 1; width: 12px; height: 12px; border: 2px solid var(--line); border-radius: 50%; background: var(--canvas); }
+  .steps li.past i { border-color: var(--subtle); background: var(--subtle); }
+  .steps li.now i { border-color: var(--c); background: var(--c); box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent); }
+  .steps li.now { color: var(--fg); font-weight: 600; }
+  .next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--muted); }
+  .next .actions { margin: 0 0 0 auto; }
+  /* The thread's own decision: what to do, why, and the buttons, in one tinted box under the stepper. */
+  .decision { margin-bottom: 16px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--c) 40%, var(--line-soft)); border-radius: var(--radius); background: color-mix(in srgb, var(--c) 7%, var(--card)); }
+  .decision-head { display: flex; align-items: center; gap: 8px; color: var(--c); font-weight: 600; font-size: 13.5px; }
+  .decision p { margin: 4px 0 0; color: var(--muted); }
+  .decision .actions { margin-top: 10px; }
+  .decision .spacer, .next .spacer { display: none; }
+  .tickets .pr-line { padding: 2px 6px 6px 30px; color: var(--muted); font-size: 12px; flex-wrap: wrap; }
+  .tickets .pr-line a { flex: none; }
+  .tickets .pr-line .sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tickets .pr-head { padding: 10px 6px 2px; color: var(--subtle); font-size: 12px; font-weight: 600; }
+  .tickets .pr-head:hover { background: none; }
+  .tickets .pr-line .verdict { margin-top: 0; }
+
+  /* Your move: one decision in focus, the rest grouped and quiet */
+  .momentum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 2px 2px 16px; color: var(--muted); font-size: 12.5px; }
+  .momentum .stat { display: inline-flex; align-items: baseline; gap: 5px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+  .momentum .stat b { color: var(--fg); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .momentum .stat.zero b { color: var(--subtle); }
+  .momentum .stat:hover span { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+  .momentum .stat:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+  .plan { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 2px 10px; }
+  .plan h2 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
+  .plan .sub { color: var(--ok); font-size: 12.5px; font-weight: 500; }
+  .plan .keys { margin-left: auto; color: var(--subtle); font-size: 12px; }
+  .focus { margin-bottom: 18px; padding: 16px 18px 14px; border: 1px solid color-mix(in srgb, var(--c) 45%, var(--line-soft)); border-radius: 12px; background: color-mix(in srgb, var(--c) 6%, var(--card)); box-shadow: var(--shadow); }
+  .focus.enter { animation: enter .5s cubic-bezier(.16, 1, .3, 1); }
+  @keyframes enter { from { opacity: .25; transform: translateY(10px); filter: blur(2px); } }
+  .focus .head { display: flex; align-items: center; gap: 10px; }
+  .focus .title { display: block; margin-top: 10px; font-size: 16px; font-weight: 600; line-height: 1.35; text-decoration: none; text-wrap: balance; }
+  .focus .title:hover { color: var(--accent); }
+  .focus .why { max-width: 72ch; margin: 6px 0 0; color: var(--muted); }
+  .focus .actions { margin-top: 14px; }
+  .focus .actions .btn { height: 30px; padding: 0 14px; font-size: 13px; }
+  .focus .ext { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--subtle); }
+  .focus .ext:hover { background: var(--hover); color: var(--fg); }
+  .effort { color: var(--subtle); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .focus:focus-visible, .mrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .groups { display: grid; gap: 8px; }
+  .group { border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--card); }
+  .group > summary { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 9px 12px; cursor: pointer; user-select: none; border-radius: var(--radius); }
+  .group > summary::-webkit-details-marker { display: none; }
+  .group > summary:hover { background: var(--hover); }
+  .group > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .group > summary .chev { color: var(--subtle); transition: transform .15s; }
+  .group:not([open]) > summary .chev { transform: rotate(-90deg); }
+  .group[open] > summary { border-radius: var(--radius) var(--radius) 0 0; border-bottom: 1px solid var(--line-soft); }
+  .group h3 { margin: 0; font-size: 13px; font-weight: 600; }
+  .group .hint { flex: 1 1 160px; min-width: 0; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .group .tally { color: var(--subtle); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mrow { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto auto auto; align-items: center; gap: 10px; padding: 6px 8px 6px 12px; }
+  .mrow + .mrow { border-top: 1px solid var(--line-soft); }
+  .mrow:hover { background: var(--hover); }
+  .mrow:last-child { border-radius: 0 0 var(--radius) var(--radius); }
+  .mrow .t, .brow .t, .srow .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-decoration: none; font-weight: 500; }
+  .mrow .t:hover, .brow .t:hover, .srow .t:hover { color: var(--accent); }
+  .mrow .actions { margin: 0; flex-wrap: nowrap; }
+  .mrow .actions .spacer { display: none; }
+  .clear { display: grid; justify-items: center; gap: 6px; }
+  .clear strong { color: var(--fg); font-size: 16px; }
+  .clear p { margin: 0 0 8px; }
+  @media (max-width: 520px) { .mrow { grid-template-columns: 8px minmax(0, 1fr) auto; } .mrow > .effort, .mrow > .idle { display: none; } .plan .keys { display: none; } }
+
+  /* In flight: one column per step */
+  .board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: start; }
+  @media (max-width: 820px) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 520px) { .board { grid-template-columns: 1fr; } }
+  .col { min-width: 0; padding: 8px; border: 1px solid var(--line-soft); border-radius: var(--radius); background: color-mix(in srgb, var(--line-soft) 40%, var(--canvas)); }
+  .col > header { display: flex; align-items: center; gap: 7px; padding: 2px 4px 0; }
+  .col h2 { margin: 0; font-size: 13px; font-weight: 600; }
+  .col .waits { margin-left: auto; color: var(--bad); font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+  .col > p { margin: 2px 4px 8px; color: var(--muted); font-size: 12px; }
+  .col-body { display: grid; gap: 6px; }
+  .col-empty { padding: 6px 4px 4px; color: var(--subtle); font-size: 12px; }
+  .brow { padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 8px; background: var(--card); }
+  .brow:hover { border-color: var(--line); }
+  .brow.yours { border-color: color-mix(in srgb, var(--bad) 30%, var(--line-soft)); }
+  .brow .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; font-weight: 600; line-height: 1.35; }
+  .brow .meta { margin-top: 5px; gap: 4px 8px; }
+
+  /* Shipped: a timeline by day */
+  .day { margin-bottom: 16px; }
+  .day h3 { display: flex; align-items: baseline; gap: 8px; margin: 0 2px 6px; font-size: 13px; font-weight: 600; }
+  .day h3 span { color: var(--subtle); font-size: 12px; font-weight: 400; }
+  .tl { border: 1px solid var(--line-soft); border-radius: var(--radius); background: var(--card); }
+  .srow { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto auto; align-items: center; gap: 10px; padding: 7px 12px; }
+  .srow + .srow { border-top: 1px solid var(--line-soft); }
+  .srow .kind, .srow time { color: var(--subtle); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  @media (max-width: 520px) { .srow { grid-template-columns: 16px minmax(0, 1fr) auto; } .srow .kind { display: none; } }
+
+  /* States */
+  .flist { display: flex; flex-direction: column; margin-bottom: 14px; background: var(--card); border: 1px solid var(--line-soft); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .flist + h3 { margin-top: 4px; }
+  .fhead { margin: 2px 2px 12px; font-size: 13px; color: var(--muted); }
+  .fhead b { color: var(--fg); }
+  .fgroup { margin: 0 2px 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .frow { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 4px 10px; align-items: start; padding: 10px 12px; }
+  .frow + .frow { border-top: 1px solid var(--line-soft); }
+  .frow > .mark { display: grid; place-items: center; height: 20px; }
+  .frow .name { font-weight: 600; line-height: 20px; }
+  .frow .why { color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .frow .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: 12px; color: var(--subtle); }
+  .frow .meta a { color: var(--accent); text-decoration: none; }
+  .frow .meta a:hover { text-decoration: underline; text-underline-offset: 2px; }
+  .frow .meta .gone { color: var(--bad); }
+  .frow .meta .outcome { color: var(--fg); }
+  .frow .meta .ok { color: var(--ok); }
+  .frow > .mark b { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px; }
+  .fstart { border-color: color-mix(in srgb, var(--accent) 35%, var(--line-soft)); }
+  .frow .do { display: flex; align-items: center; gap: 6px; }
+  .frow .do select { height: 26px; max-width: 160px; border: 1px solid var(--line); border-radius: 7px; background: var(--bg); color: var(--fg); font: inherit; font-size: 12px; }
+  @media (max-width: 520px) { .frow { grid-template-columns: 18px minmax(0, 1fr); } .frow .do { grid-column: 2; } .frow .do .ghost { margin-left: -10px; } }
+  .empty { display: flex; align-items: center; gap: 8px; padding: 12px; border: 1px dashed var(--line); border-radius: var(--radius); color: var(--subtle); font-size: 12.5px; }
+  .hero-empty { text-align: center; padding: 48px 20px; color: var(--muted); }
+  .hero-empty .big { font-size: 34px; margin-bottom: 8px; }
+  .error { display: flex; gap: 8px; padding: 12px; border-radius: var(--radius); background: var(--bad-soft); color: var(--bad); border: 1px solid color-mix(in srgb, var(--bad) 35%, transparent); }
+  .skeleton { height: 92px; border-radius: var(--radius); background: linear-gradient(90deg, var(--line-soft) 0%, var(--hover) 50%, var(--line-soft) 100%); background-size: 200% 100%; animation: shimmer 1.2s infinite; margin-bottom: 8px; }
+  @keyframes shimmer { to { background-position: -200% 0; } }
+
+  #toast { position: fixed; left: 50%; bottom: 16px; z-index: 20; display: flex; align-items: center; gap: 8px; max-width: min(92vw, 520px); padding: 9px 14px; border-radius: 10px; background: var(--fg); color: var(--bg); box-shadow: var(--shadow-lg); font-weight: 500; transform: translate(-50%, 140%); opacity: 0; transition: transform .25s cubic-bezier(.2,.9,.3,1.2), opacity .2s; }
+  #toast.show { transform: translate(-50%, 0); opacity: 1; }
+  #toast.bad { background: var(--bad); color: #fff; }
+
+  dialog { border: 1px solid var(--line); border-radius: 14px; padding: 0; width: min(92vw, 420px); background: var(--card); color: var(--fg); box-shadow: var(--shadow-lg); }
+  dialog::backdrop { background: rgba(1,4,9,.45); backdrop-filter: blur(2px); }
+  dialog .body { padding: 18px 18px 6px; }
+  dialog h3 { margin: 0 0 6px; font-size: 15px; }
+  dialog p { margin: 0; color: var(--muted); }
+  dialog .foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 18px 16px; }
+
+  @media (max-width: 640px) { .fstat .wide { display: none; } }
+  @media (max-width: 480px) { .fstat:not(.warn):not(.bad) { display: none; } }
+  @media (max-width: 520px) { .search kbd { display: none; } .tabs { flex: 1 1 100%; overflow-x: auto; } .scope { flex: 1 1 100%; } .scope select { flex: 1 1 0; width: 0; min-width: 0; max-width: none; } .scope .chip { max-width: 50%; } .section > summary .hint { display: none; } .steps li { font-size: 11px; } }
+  /* The refresh spinner says "working", not decoration, so it keeps turning, slower. */
+  @media (prefers-reduced-motion: reduce) { *, *::before { animation: none !important; transition: none !important; } .icon-btn.spin svg { animation: spin 1.6s linear infinite !important; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="logo" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 21V10l5 3V10l5 3V6l8 4v11z"/><path d="M7 17h2M12 17h2M17 17h1"/></svg>
+    </div>
+    <div class="brand">
+      <h1>Factory cockpit</h1>
+      <div class="sub"><span id="live" class="live stale" title="Live updates"></span><a id="repo" target="_blank" rel="noopener">…</a><span>·</span><span id="fetched">loading</span></div>
+    </div>
+    <div class="tools">
+      <button id="fstat" class="fstat" type="button" hidden></button>
+      <a id="project" class="icon-btn" target="_blank" rel="noopener" title="Project board" hidden></a>
+      <button id="foundations" class="icon-btn" title="Foundations: every required file is in place" hidden></button>
+      <button id="architecture" class="icon-btn" title="Architecture review in this Copilot CLI session"></button>
+      <button id="dispatch" class="icon-btn" title="Run the dispatcher now"></button>
+      <button id="refresh" class="icon-btn" title="Refresh (r)"></button>
+    </div>
+  </div>
+  <div class="subbar">
+    <nav class="tabs" role="tablist" aria-label="Lens">
+      <button class="tab active" data-lens="move" role="tab" title="Decisions waiting for you (1)">Your move <span class="count" id="c-move">·</span></button>
+      <button class="tab" data-lens="flight" role="tab" title="Every thread being built (2)">In flight <span class="count" id="c-flight">·</span></button>
+      <button class="tab" data-lens="shipped" role="tab" title="Recently closed threads (3)">Shipped <span class="count" id="c-shipped">·</span></button>
+      <button class="tab" data-lens="foundations" role="tab" id="t-foundations" title="Files every repo needs first (4)" hidden>Foundations <span class="count" id="c-foundations">·</span></button>
+    </nav>
+    <div class="scope" role="group" aria-label="Focus">
+      <button id="f-epic" type="button" class="chip epic" title="Stop focusing on this epic" hidden></button>
+      <select id="f-person" aria-label="Focus on one person" title="Show only this person's work, on every tab"></select>
+    </div>
+    <label class="search"><span id="search-icon"></span><input id="q" placeholder="Jump to #123 or search titles" autocomplete="off" spellcheck="false" aria-label="Jump to a thread" /><button id="q-clear" class="clear" type="button" title="Clear (Esc)" hidden></button><kbd>/</kbd></label>
+  </div>
+</header>
+<form id="compose" class="compose">
+  <label for="idea" class="compose-title"><span aria-hidden="true">✨</span> Start something new</label>
+  <textarea id="idea" rows="2" maxlength="8000" placeholder="An idea, a bug, a feature… The first line becomes the title." spellcheck="true"></textarea>
+  <div class="compose-foot">
+    <span class="compose-hint"><kbd>⌘</kbd><kbd>↵</kbd> capture · grilling decides if it's a task, a feature or an epic</span>
+    <button type="button" class="btn" id="capture" disabled title="File it as an issue; triage picks it up">Capture</button>
+    <button type="button" class="btn primary" id="grill-new" disabled title="File it, then get grilled on it in this Copilot CLI session">Grill me</button>
+  </div>
+</form>
+<main id="main"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="confirm">
+  <form method="dialog">
+    <div class="body"><h3 id="confirm-title"></h3><p id="confirm-text"></p></div>
+    <div class="foot"><button class="btn" value="no">Cancel</button><button class="btn primary" value="yes" id="confirm-ok">Confirm</button></div>
+  </form>
+</dialog>
+<script>
+const base = location.pathname.replace(/\/$/, "");
+let state = null;
+let lens = "move"; // move | flight | shipped | foundations
+let focus = null; // the thread on screen, by its root issue number
+let query = "";
+let scope = null; // { epic, person }: person is null (everyone), "mine" or a login
+const unscoped = () => !scope?.epic && !scope?.person;
+let landed = false;
+let pendingThread = null;
+const collapsed = new Set(["dropped"]);
+const openGroups = new Set(); // Your move groups the person opened
+const skipped = []; // decisions skipped this session, shown last in that order
+const cleared = new Map(); // decision key -> when it was acted on: hidden while the factory catches up
+const CATCH_UP = 120000;
+let clearedCount = 0;
+let lastFocusKey = null;
+// What changed since the person last looked: their last visit if it was over an hour ago, else the last day.
+let lastSeen = null;
+try { lastSeen = localStorage.getItem("cockpit.seen"); } catch {}
+const markSeen = () => { try { localStorage.setItem("cockpit.seen", new Date().toISOString()); } catch {} };
+markSeen();
+document.addEventListener("visibilitychange", () => document.hidden && markSeen());
+
+const ICON = {
+  back: '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M7.78 12.53a.75.75 0 0 1-1.06 0L2.47 8.28a.75.75 0 0 1 0-1.06l4.25-4.25a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042L4.81 7h7.44a.75.75 0 0 1 0 1.5H4.81l2.97 2.97a.75.75 0 0 1 0 1.06Z"/></svg>',
+  external: '<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M3.75 2h3.5a.75.75 0 0 1 0 1.5h-3.5a.25.25 0 0 0-.25.25v8.5c0 .138.112.25.25.25h8.5a.25.25 0 0 0 .25-.25v-3.5a.75.75 0 0 1 1.5 0v3.5A1.75 1.75 0 0 1 12.25 14h-8.5A1.75 1.75 0 0 1 2 12.25v-8.5C2 2.784 2.784 2 3.75 2Zm6.854-1h4.146a.25.25 0 0 1 .25.25v4.146a.25.25 0 0 1-.427.177L13.03 4.03 9.28 7.78a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042l3.75-3.75-1.543-1.543A.25.25 0 0 1 10.604 1Z"/></svg>',
+  refresh: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z"/></svg>',
+  play: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm4.879-2.773 4.264 2.559a.25.25 0 0 1 0 .428l-4.264 2.559A.25.25 0 0 1 6 10.559V5.442a.25.25 0 0 1 .379-.215Z"/></svg>',
+  arch: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 1h4.5c.966 0 1.75.784 1.75 1.75v4.5A1.75 1.75 0 0 1 6.25 9h-4.5A1.75 1.75 0 0 1 0 7.25v-4.5C0 1.784.784 1 1.75 1Zm0 1.5a.25.25 0 0 0-.25.25v4.5c0 .138.112.25.25.25h4.5a.25.25 0 0 0 .25-.25v-4.5a.25.25 0 0 0-.25-.25ZM9.75 7h4.5c.966 0 1.75.784 1.75 1.75v4.5A1.75 1.75 0 0 1 14.25 15h-4.5A1.75 1.75 0 0 1 8 13.25v-4.5C8 7.784 8.784 7 9.75 7Zm0 1.5a.25.25 0 0 0-.25.25v4.5c0 .138.112.25.25.25h4.5a.25.25 0 0 0 .25-.25v-4.5a.25.25 0 0 0-.25-.25ZM10 2.75a.75.75 0 0 1 .75-.75h2.5A1.75 1.75 0 0 1 15 3.75v1.5a.75.75 0 0 1-1.5 0v-1.5a.25.25 0 0 0-.25-.25h-2.5a.75.75 0 0 1-.75-.75ZM1.75 10.5a.75.75 0 0 1 .75.75v1.5c0 .138.112.25.25.25h2.5a.75.75 0 0 1 0 1.5h-2.5A1.75 1.75 0 0 1 1 12.75v-1.5a.75.75 0 0 1 .75-.75Z"/></svg>',
+  checklist: '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5l1.5 1.5L6 3M2 11l1.5 1.5L6 9.5M8.5 5h5.5M8.5 11.5h5.5"/></svg>',
+  board: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M1.75 0h12.5C15.216 0 16 .784 16 1.75v12.5A1.75 1.75 0 0 1 14.25 16H1.75A1.75 1.75 0 0 1 0 14.25V1.75C0 .784.784 0 1.75 0ZM1.5 1.75v12.5c0 .138.112.25.25.25H4.5v-13H1.75a.25.25 0 0 0-.25.25ZM6 14.5h4v-13H6Zm5.5-13v13h2.75a.25.25 0 0 0 .25-.25V1.75a.25.25 0 0 0-.25-.25Z"/></svg>',
+  search: '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 1 1-1.06 1.06l-3.04-3.04ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>',
+  chev: '<svg class="chev" width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M12.78 5.22a.749.749 0 0 1 0 1.06l-4.25 4.25a.749.749 0 0 1-1.06 0L3.22 6.28a.749.749 0 1 1 1.06-1.06L8 8.939l3.72-3.719a.749.749 0 0 1 1.06 0Z"/></svg>',
+  comment: '<svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg>',
+  kebab: '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M8 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3ZM1.5 9a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm13 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/></svg>',
+  branch: '<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z"/></svg>',
+  block: '<svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor"><path d="M4.47.22A.749.749 0 0 1 5 0h6c.199 0 .389.079.53.22l4.25 4.25c.141.14.22.331.22.53v6a.749.749 0 0 1-.22.53l-4.25 4.25A.749.749 0 0 1 11 16H5a.749.749 0 0 1-.53-.22L.22 11.53A.749.749 0 0 1 0 11V5c0-.199.079-.389.22-.53Zm.84 1.28L1.5 5.31v5.38l3.81 3.81h5.38l3.81-3.81V5.31L10.69 1.5ZM8 4a.75.75 0 0 1 .75.75v3.5a.75.75 0 0 1-1.5 0v-3.5A.75.75 0 0 1 8 4Zm0 8a1 1 0 1 1 0-2 1 1 0 0 1 0 2Z"/></svg>',
+  done: '<svg width="14" height="14" viewBox="0 0 16 16" fill="var(--purple)"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Zm3.28 5.78a.75.75 0 0 0-1.06-1.06L7 7.94 5.78 6.72a.75.75 0 0 0-1.06 1.06l1.75 1.75a.75.75 0 0 0 1.06 0Z"/></svg>',
+  open: '<svg width="14" height="14" viewBox="0 0 16 16" fill="var(--ok)"><path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/></svg>',
+  blocked: '<svg width="14" height="14" viewBox="0 0 16 16" fill="var(--bad)"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8c0 1.418.453 2.73 1.222 3.8l9.078-9.078A6.5 6.5 0 0 0 1.5 8Zm11.778-3.8L4.2 13.278A6.5 6.5 0 0 0 13.278 4.2Z"/></svg>',
+  bot: '<svg width="14" height="14" viewBox="0 0 16 16" fill="var(--warn)"><path d="M5.75 7.5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5a.75.75 0 0 1 .75-.75Zm5.25.75a.75.75 0 0 0-1.5 0v1.5a.75.75 0 0 0 1.5 0v-1.5Z"/><path d="M6.25 0h2A.75.75 0 0 1 9 .75V3.5h3.25a2.25 2.25 0 0 1 2.25 2.25V7h.75a.75.75 0 0 1 0 1.5h-.75v2.75a2.25 2.25 0 0 1-2.25 2.25h-8.5a2.25 2.25 0 0 1-2.25-2.25V8.5H.75a.75.75 0 0 1 0-1.5H1.5V5.75A2.25 2.25 0 0 1 3.75 3.5H7.5V1.5H6.25a.75.75 0 0 1 0-1.5ZM3 5.75v5.5c0 .414.336.75.75.75h8.5a.75.75 0 0 0 .75-.75v-5.5a.75.75 0 0 0-.75-.75h-8.5a.75.75 0 0 0-.75.75Z"/></svg>',
+  check: '<svg width="12" height="12" viewBox="0 0 16 16" fill="var(--ok)"><path d="M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z"/></svg>',
+  x: '<svg width="12" height="12" viewBox="0 0 16 16" fill="var(--bad)"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>',
+  alert: '<svg width="14" height="14" viewBox="0 0 16 16" fill="var(--bad)"><path d="M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z"/></svg>',
+  close: '<svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor"><path d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>',
+  skip: '<svg width="14" height="14" viewBox="0 0 16 16" fill="var(--gray)"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Zm9.78-2.22-5.5 5.5a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l5.5-5.5a.751.751 0 0 1 1.042.018.751.751 0 0 1 .018 1.042Z"/></svg>',
+  allclear: '<svg width="40" height="40" viewBox="0 0 16 16" fill="var(--ok)" aria-hidden="true"><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Zm3.28 5.78a.75.75 0 0 0-1.06-1.06L7 7.94 5.78 6.72a.75.75 0 0 0-1.06 1.06l1.75 1.75a.75.75 0 0 0 1.06 0Z"/></svg>',
+  pending: '<svg width="12" height="12" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4" fill="var(--warn)"/></svg>',
+};
+
+// waiting: the next step is a person's, so cards show how long they sat idle, oldest first.
+const STAGES = [
+  { key: "triage:agent", title: "Approve for agent", hint: "Triage found it small and clear: check the criteria, then hand it to the agent", c: "var(--teal)", waiting: true },
+  { key: "triage:grill", title: "To grill", hint: "Triage found open decisions: settle them in a grilling session", c: "var(--purple)", waiting: true },
+  { key: "triage:spec", title: "To spec", hint: "Clear what and why, needs a design: /spec it", c: "var(--accent)", waiting: true },
+  { key: "triage", title: "Untriaged", hint: "No triage verdict yet: re-run triage, or grill it", c: "var(--gray)", waiting: true },
+  { key: "needs-info", title: "Waiting for info", hint: "The reporter has questions to answer", c: "var(--orange)" },
+  { key: "spec", title: "Spec to approve", hint: "Read ## Spec on the issue, then approve", c: "var(--accent)", waiting: true },
+  { key: "approved", title: "Approved specs", hint: "Being split into tickets and built", c: "var(--ok)" },
+  { key: "ready", title: "Ready for agent", hint: "Waiting for a dispatch slot or a blocker", c: "var(--teal)" },
+  { key: "in-progress", title: "In progress", hint: "The cloud agent is working", c: "var(--warn)" },
+  { key: "human", title: "Ready for human", hint: "Needs a person to implement", c: "var(--gray)", waiting: true },
+  { key: "scorecard", title: "Scorecards", hint: "Weekly factory reports, nothing to act on", c: "var(--gray)" },
+];
+
+// [action, label, kind] where kind is primary | secondary | more | danger (in the menu)
+const ISSUE_ACTIONS = {
+  "triage:agent": [["approve-agent", "Approve for agent", "primary"], ["grill-local", "Grill here"], ["spec", "/spec", "more"], ["retriage", "Re-triage", "more"], ["wontfix", "Won't fix", "danger"]],
+  "triage:grill": [["grill-local", "Grill here", "primary"], ["spec", "/spec", "more"], ["retriage", "Re-triage", "more"], ["wontfix", "Won't fix", "danger"]],
+  "triage:spec": [["spec", "/spec", "primary"], ["grill-local", "Grill here"], ["retriage", "Re-triage", "more"], ["wontfix", "Won't fix", "danger"]],
+  triage: [["retriage", "Re-triage", "primary"], ["grill-local", "Grill here"], ["wontfix", "Won't fix", "danger"]],
+  "needs-info": [["grill-local", "Grill here", "primary"], ["retriage", "Re-triage"]],
+  spec: [["approve-spec", "Approve spec", "success"], ["grill-local", "Grill here"], ["spec", "Rewrite spec", "more"]],
+  human: [["ready-for-agent", "Hand to agent"]],
+};
+
+// Approving needs criteria the dispatcher accepts; without them, grilling leads.
+function issueActions(i, stage) {
+  const actions = ISSUE_ACTIONS[stage] || [];
+  if (stage !== "triage:agent" || i.criteria?.length) return actions;
+  const reason = "No acceptance criteria in the issue or a triage or maintainer brief: grill it or add them";
+  return [["approve-agent", "Approve for agent", "", reason], ["grill-local", "Grill here", "primary"], ...actions.slice(2)];
+}
+
+// The weekly architecture scout's report: candidates to pick from, not work.
+const ARCHITECTURE_ACTIONS = [["architecture-local", "Review here", "primary"], ["wontfix", "Won't fix", "danger"]];
+
+// Actions for an issue in the attention list, by why it is there.
+function attentionActions(i) {
+  if (i.labels.includes("agent:failed")) return [["retry-agent", "Retry agent", "primary"], ["grill-local", "Grill here"], ["wontfix", "Won't fix", "danger"]];
+  if (/^\[aw\]/.test(i.title)) return [["close-report", "Close report"]];
+  return [["retriage-failed", "Re-triage", "primary"], ["grill-local", "Grill here"], ["wontfix", "Won't fix", "danger"]];
+}
+
+const LABEL_COLORS = {
+  "agent:failed": "#cf222e", "factory:failure": "#d93f0b",
+  bug: "#d73a4a", enhancement: "#0ea5b7", documentation: "#0075ca", "possible-duplicate": "#d4a72c", refactor: "#8250df",
+  tests: "#57606a", ci: "#57606a", dependencies: "#0366d6", factory: "#6e40c9", "door:one-way": "#cf222e", "lane:local": "#8250df", architecture: "#1d76db", "needs-human": "#cf222e",
+};
+const SHOWN_LABELS = Object.keys(LABEL_COLORS);
+
+const criteriaOf = (n) => state.issues.find((i) => i.number === n)?.criteria || [];
+
+const CONFIRM = {
+  "approve-agent": (n) => ["Hand to the cloud agent?", `#${n} is done when:\n• ${criteriaOf(n).join("\n• ")}`, "Approve for agent"],
+  "approve-spec": (n) => ["Approve this spec?", `The factory splits #${n} into tickets and the cloud agent starts building them.`, "Approve spec"],
+  "build-local": (n) => ["Build here?", `Spec #${n} leaves the cloud agent's queue and is built in this Copilot CLI session on local/spec-${n}.`, "Build here"],
+  "ready-pr": (n) => ["Mark ready for review?", `The agent stopped and left PR #${n} a draft. Ready, it goes through the risk gate like any other pull request.`, "Mark ready"],
+  "human-approve": (n) => ["Approve this head?", `PR #${n} merges once its checks pass. A new push needs a new approval.`, "Approve"],
+  "retry-agent": (n) => ["Retry the cloud agent?", `#${n} goes back to the agent with a new session and a fresh retry budget. If its earlier pull request is still open, close it once the new one replaces it.`, "Retry agent"],
+  "close-report": (n) => ["Close this failure report?", `Close #${n} once its cause is fixed or the run was re-run.`, "Close report"],
+  wontfix: (n) => ["Close as won't fix?", `#${n} gets the wontfix label.`, "Won't fix"],
+};
+
+const $ = (s) => document.querySelector(s);
+function el(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (k === "class") e.className = v;
+    else if (k === "html") e.innerHTML = v;
+    else if (k === "style") e.style.cssText = v;
+    else if (k.startsWith("data-") || k.startsWith("aria-")) e.setAttribute(k, v);
+    else e[k] = v;
+  }
+  for (const k of kids) if (k != null && k !== false) e.append(k);
+  return e;
+}
+const icon = (name) => el("span", { class: "st", html: ICON[name] });
+const label = (name) => el("span", { class: "label", style: `--lc:${LABEL_COLORS[name] || "#8b949e"}` }, el("i"), name);
+const badge = (text, kind = "neutral", ic) => el("span", { class: `badge ${kind}` }, ic ? el("span", { html: ICON[ic], style: "display:inline-flex" }) : null, text);
+const metaItem = (ic, text, title) => el("span", { class: "item", title: title || "" }, ic ? el("span", { html: ICON[ic], style: "display:inline-flex" }) : null, text);
+
+function ago(iso) {
+  if (!iso) return "";
+  const s = Math.max(0, (Date.now() - new Date(iso)) / 1000);
+  if (s < 45) return "just now";
+  if (s < 3600) return `${Math.round(s / 60)}m ago`;
+  if (s < 86400) return `${Math.round(s / 3600)}h ago`;
+  return `${Math.round(s / 86400)}d ago`;
+}
+
+// How long a card waiting for a person has had no activity: amber after 2 days, red after 7.
+function idle(iso) {
+  const days = (Date.now() - new Date(iso)) / 86400000;
+  if (!iso || days < 1 / 24) return iso ? el("span", { class: "item", textContent: ago(iso) }) : null;
+  const b = badge(`idle ${ago(iso).replace(/ ago$/, "")}`, days >= 7 ? "bad" : days >= 2 ? "warn" : "neutral");
+  b.title = `No activity since ${new Date(iso).toLocaleString()}`;
+  return b;
+}
+
+function toast(msg, ok = true) {
+  const t = $("#toast");
+  t.replaceChildren(el("span", { html: ok ? "✓" : "✕" }), msg);
+  t.className = ok ? "show" : "show bad";
+  clearTimeout(toast.h);
+  toast.h = setTimeout(() => (t.className = ok ? "" : "bad"), 4500);
+}
+
+function ask(title, text, ok) {
+  const d = $("#confirm");
+  $("#confirm-title").textContent = title;
+  $("#confirm-text").textContent = text;
+  $("#confirm-text").style.whiteSpace = "pre-line";
+  $("#confirm-ok").textContent = ok;
+  d.returnValue = "";
+  d.showModal();
+  return new Promise((resolve) => d.addEventListener("close", () => resolve(d.returnValue === "yes"), { once: true }));
+}
+
+async function post(action, number, text, extra = {}) {
+  try {
+    const r = await fetch(`${base}/api/action`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action, number, text, ...extra }) });
+    const body = await r.json().catch(() => ({}));
+    return { ok: r.ok, message: body.message || (r.ok ? "Done" : "Failed") };
+  } catch (e) {
+    return { ok: false, message: String(e) };
+  }
+}
+async function act(action, number, button, text, extra = {}) {
+  if (CONFIRM[action] && !(await ask(...CONFIRM[action](number)))) return false;
+  if (button) button.disabled = true;
+  const r = await post(action, number, text, extra);
+  if (button) button.disabled = false;
+  toast(r.message, r.ok);
+  if (r.ok) setTimeout(load, 1500);
+  return r.ok;
+}
+
+function closeMenus(except) {
+  document.querySelectorAll(".more.open").forEach((m) => m !== except && m.classList.remove("open"));
+}
+
+function actionBar(number, actions, onDone) {
+  if (!actions.length) return null;
+  const bar = el("div", { class: "actions" });
+  const inline = actions.filter(([, , k]) => k !== "more" && k !== "danger");
+  const menu = actions.filter(([, , k]) => k === "more" || k === "danger");
+  const lockOf = (action) => state.foundations?.reasons?.[action] || "";
+  for (const [action, text, kind, why] of inline) {
+    const disabledWhy = why || lockOf(action);
+    const b = el("button", { class: `btn ${kind || ""}`, textContent: text, disabled: Boolean(disabledWhy), title: disabledWhy || "" });
+    b.onclick = async () => { if ((await act(action, number, b)) && onDone) onDone(); };
+    bar.append(b);
+  }
+  if (menu.length) {
+    bar.append(el("span", { class: "spacer" }));
+    const wrap = el("div", { class: "more" });
+    const toggle = el("button", { class: "btn ghost", html: ICON.kebab, title: "More actions", "aria-haspopup": "menu" });
+    const list = el("div", { class: "menu", role: "menu" });
+    for (const [action, text, kind] of menu) {
+      const b = el("button", { class: kind === "danger" ? "danger" : "", textContent: text, role: "menuitem", disabled: Boolean(lockOf(action)), title: lockOf(action) });
+      b.onclick = async () => { wrap.classList.remove("open"); if ((await act(action, number, toggle)) && onDone) onDone(); };
+      list.append(b);
+    }
+    toggle.onclick = (e) => { e.stopPropagation(); closeMenus(wrap); wrap.classList.toggle("open"); };
+    wrap.append(toggle, list);
+    bar.append(wrap);
+  }
+  return bar;
+}
+
+// A card's title opens its thread when it has one; the arrow, or a modified click, opens GitHub.
+function card(item, { color, meta = [], right, actions = [], extra = [], open = null }) {
+  const title = el("a", { class: `title${open != null ? " thread-link" : ""}`, href: item.url, target: "_blank", rel: "noopener" }, el("span", { class: "num", textContent: `#${item.number}` }), item.title);
+  if (open != null) title.onclick = (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); openThread(open); } };
+  return el("article", { class: `card${item.state && item.state !== "open" ? " is-closed" : ""}`, style: color ? `--c:${color}` : "" },
+    el("div", { class: "top" },
+      title,
+      right || null,
+      open != null ? el("a", { class: "ext", href: item.url, target: "_blank", rel: "noopener", title: "Open on GitHub", "aria-label": "Open on GitHub", html: ICON.external }) : null),
+    meta.length ? el("div", { class: "meta" }, ...meta) : null,
+    ...extra,
+    actionBar(item.number, actions));
+}
+
+function avatars(logins) {
+  if (!logins?.length) return null;
+  return el("span", { class: "avatars", title: logins.join(", ") },
+    ...logins.slice(0, 3).map((l) => el("img", { src: `https://github.com/${encodeURIComponent(l.replace(/\[bot\]$/, ""))}.png?size=40`, alt: l, loading: "lazy", onerror() { this.style.visibility = "hidden"; } })));
+}
+
+function issueMeta(i, waiting = false) {
+  const m = i.labels.filter((l) => SHOWN_LABELS.includes(l)).map(label);
+  if (i.blockedBy) m.push(badge(`blocked by ${i.blockedBy}`, "bad", "block"));
+  if (i.comments) m.push(metaItem("comment", String(i.comments), `${i.comments} comments`));
+  if (i.updated) m.push(waiting ? idle(i.updated) : el("span", { class: "item", textContent: ago(i.updated) }));
+  const av = avatars(i.assignees);
+  if (av) m.push(av);
+  return m;
+}
+
+function section(key, titleText, hint, color, count, body, cls = "") {
+  const d = el("details", { class: `section ${cls}`, id: `s-${key}`, open: !collapsed.has(key) });
+  d.addEventListener("toggle", () => (d.open ? collapsed.delete(key) : collapsed.add(key)));
+  d.append(el("summary", {},
+    el("span", { html: ICON.chev, style: "display:inline-flex" }),
+    el("span", { class: "dot", style: `--c:${color}` }),
+    el("h2", { textContent: titleText }),
+    count === "" ? null : el("span", { class: "count", textContent: count }),
+    hint ? el("span", { class: "hint", textContent: hint }) : null), body);
+  return d;
+}
+
+const runWhat = (r) => ({ startup_failure: "did not start", timed_out: "timed out", failure: "failed" })[r.conclusion] || r.conclusion;
+function runCard(r) {
+  const what = runWhat(r);
+  const bar = r.rerunnable ? actionBar(r.id, [["rerun-run", "Re-run failed jobs", "primary"]]) : null;
+  if (bar) bar.append(el("a", { class: "btn", href: r.url, target: "_blank", rel: "noopener", textContent: "Logs" }));
+  return el("article", { class: "card", style: "--c:var(--bad)" },
+    el("div", { class: "top" },
+      el("a", { class: "title", href: r.url, target: "_blank", rel: "noopener" }, el("span", { class: "num", textContent: r.workflow }), r.title === r.workflow ? "" : r.title),
+      badge(what, "bad", "x")),
+    el("div", { class: "meta" },
+      el("span", { class: "item", textContent: r.event === "dynamic" ? "agent session" : `on ${r.event.replace(/_/g, " ")}` }),
+      r.attempt > 1 ? el("span", { class: "item", textContent: `attempt ${r.attempt}` }) : null,
+      el("span", { class: "item", textContent: ago(r.at) }),
+      r.rerunnable ? null : el("span", { class: "item", textContent: "re-run it from the pull request" })),
+    bar);
+}
+
+const closedLabel = (x) => x.state === "merged" ? "merged" : x.kind === "pull" ? "closed" : x.reason === "not_planned" ? "not planned" : x.reason === "duplicate" ? "duplicate" : "done";
+const isDone = (x) => ["merged", "done"].includes(closedLabel(x));
+const closedBadge = (x) => badge(closedLabel(x), isDone(x) ? "merged" : "neutral", isDone(x) ? "done" : "skip");
+const closedAt = (x) => el("span", { class: "item", title: x.closedAt || "", textContent: `${x.state === "merged" ? "merged" : "closed"} ${ago(x.closedAt)}` });
+
+function ticketIcon(t) {
+  if (t.state === "closed") return t.reason === "completed" || !t.reason ? "done" : "skip";
+  if (t.labels.includes("agent:failed")) return "alert";
+  if (t.labels.includes("status:in-progress")) return "bot";
+  if (t.blockedBy) return "blocked";
+  return "open";
+}
+
+function checkIcon(st) { return st === "success" ? "check" : st === "failure" || st === "cancelled" || st === "timed_out" ? "x" : "pending"; }
+
+function prMeta(p, waiting = false) {
+  const meta = [
+    metaItem("branch", el("span", { class: "mono", textContent: p.base })),
+    el("span", { class: "item diff", title: `${p.size.files} files` }, el("span", { class: "add", textContent: `+${p.size.additions}` }), el("span", { class: "del", textContent: `−${p.size.deletions}` }), `· ${p.size.files} files`),
+    ...p.labels.filter((l) => SHOWN_LABELS.includes(l)).map(label),
+  ];
+  if (p.state !== "open") meta.push(closedAt(p));
+  if (p.draft && p.state === "open") meta.push(badge("draft"));
+  if (p.labels.includes("hold") && p.state === "open") meta.push(badge("on hold", "bad"));
+  if (waiting && p.updated) meta.push(idle(p.updated));
+  const av = avatars(p.author ? [p.author] : []);
+  if (av) meta.push(av);
+  return meta;
+}
+// The acceptance review's verdict on this head, and the fix rounds it asked for (docs/factory.md).
+const VERDICT = {
+  success: ["accepted", "ok", "check", "Every acceptance criterion is met"],
+  neutral: ["possible gaps", "warn", null, "Advisory only: possible gaps, nothing blocking"],
+  failure: ["blocking gaps", "bad", "x", "Criteria not met: on a ticket the factory asks the agent for a fix; on a spec a human decides"],
+  reviewing: ["reviewing…", "info", "pending", "The acceptance review is running on this head"],
+};
+function verdictRow(p) {
+  const a = p.acceptance;
+  if (!a || (!a.verdict && !a.rounds)) return null;
+  const row = el("div", { class: "verdict" }, a.mode === "spec" ? "Spec acceptance" : "Acceptance");
+  const v = VERDICT[a.verdict];
+  if (v) {
+    const b = el(a.url ? "a" : "span", { class: `badge ${v[1]}`, title: v[3], ...(a.url ? { href: a.url, target: "_blank", rel: "noopener" } : {}) }, v[2] ? el("span", { html: ICON[v[2]], style: "display:inline-flex" }) : null, v[0]);
+    row.append(b);
+  } else if (a.verdict) row.append(badge(a.verdict));
+  if (a.rounds) {
+    const max = state.factory?.maxFixRounds ?? 2;
+    const b = badge(a.rounds >= max ? `fix rounds used ${a.rounds}/${max}` : `fix round ${a.rounds}/${max}`, a.rounds >= max ? "bad" : "warn");
+    b.title = a.rounds >= max ? "No fix rounds left: another failure hands the ticket to a human" : "The agent is fixing what the acceptance review found";
+    row.append(b);
+  }
+  return row;
+}
+const riskBadge = (p) => (p.risk ? badge(`${p.risk} risk`, p.risk === "low" ? "ok" : "bad") : badge("unclassified"));
+
+const hero = (emoji, title, text) => el("div", { class: "hero-empty" }, el("div", { class: "big", textContent: emoji }), el("strong", { textContent: title }), el("div", { textContent: text }));
+// The dispatcher's throttles: paused, or tickets building and agent sessions in the last 24 hours against their caps.
+function renderFactory() {
+  const f = state.factory;
+  const box = $("#fstat");
+  box.hidden = !f;
+  if (!f) return;
+  const note = f.known ? "" : "\nShowing defaults: reading repository variables needs write access.";
+  if (f.paused) {
+    box.className = "fstat bad";
+    box.replaceChildren("⏸", el("b", { textContent: "Paused" }));
+    box.title = `FACTORY_PAUSED is true: no agent sessions, fix rounds, acceptance reviews or automatic merges start. Resume with scripts/factory-pause.sh off.${note}`;
+    return;
+  }
+  if (state.foundations?.on === false) {
+    box.className = "fstat warn";
+    box.replaceChildren("🔓", el("b", { textContent: "Foundations off" }));
+    box.title = `FACTORY_FOUNDATIONS is off: the Foundations lock is lifted, so spec and agent actions run even when required foundation files are missing. Turn the lock back on by deleting the variable or setting FACTORY_FOUNDATIONS to on.${note}`;
+    return;
+  }
+  const s = f.sessions;
+  box.className = `fstat${s == null ? "" : s >= f.maxSessions ? " bad" : s >= 0.8 * f.maxSessions ? " warn" : ""}`;
+  box.replaceChildren(el("b", { textContent: `${f.active}/${f.maxActive}` }), el("span", { class: "wide", textContent: "building" }),
+    ...(s == null ? [] : [el("span", { class: "sep" }), el("b", { textContent: `${s}/${f.maxSessions}` }), el("span", { class: "wide", textContent: "sessions in 24h" })]));
+  box.title = `${f.active} of ${f.maxActive} tickets on the cloud agent (FACTORY_MAX_ACTIVE)${s == null ? "" : `\n${s} of ${f.maxSessions} agent sessions started in the last 24 hours (FACTORY_MAX_SESSIONS_PER_DAY)${s >= f.maxSessions ? ": no new sessions until older ones age out" : ""}`}${note}`;
+}
+
+function tick() {
+  if (!state?.fetchedAt) return;
+  $("#fetched").textContent = `updated ${ago(state.fetchedAt)}`;
+  const stale = Date.now() - new Date(state.fetchedAt) > 120000;
+  $("#live").className = `live${state.error ? " err" : stale ? " stale" : ""}`;
+}
+
+// A checklist: what each item is for, its files on GitHub, its open PR, and
+// Set up or Redo, which send a prompt to this session.
+const FOUNDATION_COPY = {
+  setup: ["Connect the factory", "Labels, variables, the agent's environment and token, and Actions: what scripts/setup-repo.sh sets up. Without them nothing gets triaged or built."],
+  constitution: ["Constitution", "The principles behind every rule. Agents decide by it when no rule covers a case."],
+  agents: ["Agent instructions", "Commands, conventions and boundaries every agent reads first."],
+  "coding standards": ["Coding standards", "The rules code is written and reviewed against."],
+  architecture: ["Architecture", "Modules, routes and dependencies, and where new code goes."],
+  "product & design": ["Product & design", "Who the users are, and the design system frontend work follows."],
+  stack: ["Stack", "The preset that drives test detection and sensitive paths."],
+  sample: ["Start from a sample", "Optional, while there is no app code: a sample app and its issues to try the factory end to end. Or capture your own first idea in Your move."],
+  "map-codebase": ["Map codebase", "Draft the rule files from the code this repo already has, in one pass. The required items then start from your code."],
+  deployment: ["Deployment", "Where the app runs, recorded as an accepted ADR."],
+};
+function renderFoundations(main) {
+  const f = state.foundations;
+  if (!f) return main.append(el("div", { class: "empty", textContent: "Foundations could not be read." }));
+  const stack = f.items.find((i) => i.name === "stack");
+  // Start here: connect the factory, then map the code, or start from a sample without any; each leaves once done.
+  const first = f.items.filter((i) => i.applies && !i.done && ["setup", "sample", "map-codebase"].includes(i.name) && !i.failed);
+  const shown = f.items.filter((x) => x.applies && !first.includes(x) && !(x.name === "setup" && x.done));
+  const required = shown.filter((i) => i.required);
+  const gone = required.filter((i) => !i.done).length;
+  main.append(el("p", { class: "fhead" }, ...(gone
+    ? [el("b", { textContent: `${gone} of ${required.length} required missing.` }), f.on ? " Specs and agent work wait until they are merged." : " The lock is off, so work runs anyway."]
+    : [el("b", { textContent: "All required foundations are in place." }), " The factory can build."])));
+  const blob = (path) => `https://github.com/${state.repo}/${path.endsWith("/") ? "tree" : "blob"}/HEAD/${path.replace(/\/$/, "")}`;
+  const row = (i) => {
+    const [name, why] = FOUNDATION_COPY[i.name] || [i.name, ""];
+    const mark = i.done ? ICON.check : i.required ? ICON.x : ICON.pending;
+    const meta = el("div", { class: "meta" });
+    const files = i.name === "stack" ? [".github/factory/stack.json"] : i.name === "map-codebase" ? ["ARCHITECTURE.md", "CODING_STANDARDS.md", "GLOSSARY.md"] : i.files || [];
+    for (const p of files) {
+      const there = !(i.missing || []).includes(p) && (i.done || i.name === "deployment" || (i.existing || []).includes(p));
+      meta.append(there && state.repo ? el("a", { class: "mono", href: blob(p), target: "_blank", rel: "noopener", textContent: p }) : el("span", { class: `mono${i.required ? " gone" : ""}`, textContent: p, title: "Not in the repository yet" }));
+    }
+    if (i.name === "stack" && i.done && i.chosen) meta.append(el("span", { class: "outcome", textContent: `Preset: ${i.chosen}` }));
+    if (i.name === "deployment" && i.outcome) meta.append(el("span", { class: "outcome", textContent: `Decision: ${i.outcome}` }));
+    for (const c of i.checks || []) meta.append(el("span", { class: c.ok ? "ok" : c.ok === false ? "gone" : "", textContent: `${c.ok ? "✓" : c.ok === false ? "✗" : "?"} ${c.text}`, title: c.ok == null ? "Could not be read (needs admin rights)" : c.detail || "" }));
+    if (i.name === "map-codebase" && !i.done) meta.append(el("span", { textContent: i.failed ? "Could not read the repository's files; it retries on the next refresh." : i.preset ? `Detected: ${i.preset}, ${i.shape}` : "No preset detected: the agent will ask" }));
+    if (i.pr) meta.append(el("a", { href: i.pr.url, target: "_blank", rel: "noopener", textContent: `PR #${i.pr.number} open` }));
+    const picks = i.name === "stack" ? ["Stack preset", i.options] : i.name === "sample" ? ["Sample", i.options] : i.name === "constitution" ? ["Constitution profile", stack?.profiles || []] : null;
+    const choices = picks && !i.done ? picks[1] : [];
+    const choose = choices.length > (i.name === "sample" ? 1 : 0) ? el("select", { "aria-label": picks[0] }, ...choices.map((c) => el("option", { value: c, textContent: c }))) : null;
+    const detected = f.items.find((x) => x.name === "map-codebase")?.preset;
+    if (choose && i.name === "stack" && choices.includes(detected)) choose.value = detected;
+    const go = el("button", {
+      class: i.done ? "btn ghost" : first.includes(i) || (i.required && !first.length) ? "btn primary" : "btn",
+      textContent: i.done ? "Redo" : i.name === "setup" ? "Run setup" : i.name === "sample" ? "Use sample" : "Set up",
+      title: i.name === "setup" ? "The agent explains scripts/setup-repo.sh, asks for your options and runs it; you set the token yourself" : i.name === "sample" ? "Opens a PR that copies the sample app to the root; then offers to file its issues" : i.done ? `Opens a PR that updates ${files.join(", ")} in place, keeping this repo's decisions` : picks && !choices.length ? "No presets in this repo: the agent interviews you, then opens a PR" : `Opens a PR that adds ${files.join(", ")}`,
+    });
+    go.onclick = () => act("foundations", 0, go, "", { item: i.name, choice: choose?.value || (i.name === "sample" ? i.options[0] : ""), mode: i.done ? "redo" : "apply" });
+    return el("div", { class: "frow" },
+      el("span", { class: "mark", html: first.includes(i) ? `<b>${first.indexOf(i) + 1}</b>` : mark, title: i.done ? "Done" : i.required ? "Missing" : "Not set up" }),
+      el("div", {}, el("div", { class: "name", textContent: name }), el("div", { class: "why", textContent: why }), meta),
+      el("div", { class: "do" }, ...(choose ? [choose] : []), ...(i.failed || i.pr ? [] : [go])));
+  };
+  const optional = shown.filter((i) => !i.required);
+  if (first.length) main.append(el("h3", { class: "fgroup", textContent: "Start here" }), el("div", { class: "flist fstart" }, ...first.map(row)));
+  main.append(el("h3", { class: "fgroup", textContent: "Required" }), el("div", { class: "flist" }, ...required.map(row)));
+  if (optional.length) main.append(el("h3", { class: "fgroup", textContent: "Optional" }), el("div", { class: "flist" }, ...optional.map(row)));
+}
+
+// Every piece of work moves idea → shape → build → ship → done (threads.mjs).
+const STEPS = [["idea", "Idea", "var(--gray)"], ["shape", "Shape", "var(--accent)"], ["build", "Build", "var(--warn)"], ["ship", "Ship", "var(--ok)"], ["done", "Done", "var(--purple)"]];
+const stepAt = (s) => Math.max(0, STEPS.findIndex(([k]) => k === s));
+function track(step) {
+  const n = stepAt(step);
+  return el("span", { class: "track", title: `Step ${n + 1} of 5: ${STEPS[n][1]}`, style: `--c:${STEPS[n][2]}` },
+    el("span", { class: "dots" }, ...STEPS.map((_, i) => el("i", { class: i < n ? "past" : i === n ? "now" : "" }))),
+    el("b", { textContent: STEPS[n][1] }));
+}
+function stepper(step) {
+  const n = stepAt(step);
+  return el("ol", { class: "steps", style: `--c:${STEPS[n][2]}`, "aria-label": `Step ${n + 1} of 5: ${STEPS[n][1]}` },
+    ...STEPS.map(([, name], i) => el("li", { class: i < n ? "past" : i === n ? "now" : "" }, el("i"), name)));
+}
+
+const stageOf = (k) => STAGES.find((s) => s.key === k);
+const issueByNumber = (n) => state.issues.find((i) => i.number === n) || state.closed?.issues.find((i) => i.number === n);
+const pullByNumber = (n) => state.pulls.find((p) => p.number === n) || state.closed?.pulls.find((p) => p.number === n);
+const threadByNumber = (n) => state.threads?.find((t) => t.number === n);
+const epicByNumber = (n) => state.epics?.find((e) => e.number === n);
+// Mine includes work nobody is assigned to, so no decision falls between people.
+const personOk = (people = []) => !scope?.person || (scope.person === "mine" ? !state.viewer || !people.length || people.includes(state.viewer) : people.includes(scope.person));
+const scopedThreads = () => (state.threads || []).filter((t) => (!scope?.epic || t.epic === scope.epic) && personOk(t.people));
+const scopedMove = () => (state.move || []).filter((m) => (!scope?.epic || threadByNumber(m.thread)?.epic === scope.epic) && personOk(m.people));
+const numbersOf = (t) => [t.number, ...t.pulls.map((p) => p.number), ...t.tickets.flatMap((x) => [x.number, ...x.pulls.map((p) => p.number)])];
+const intoSpec = (p) => /^(?:factory|local)\/spec-/.test(p.base);
+// The thread an issue or pull request number belongs to.
+const threadFor = (n) => state.threads?.find((t) => numbersOf(t).includes(n));
+
+function actionsFor(i) {
+  if (i.state !== "open") return [];
+  if (i.labels.includes("architecture")) return ARCHITECTURE_ACTIONS;
+  if (i.stage === "attention") return attentionActions(i);
+  return issueActions(i, i.stage);
+}
+function pullActions(p) {
+  if (p.state !== "open") return [];
+  return [
+    ...(p.gate === "pending" && !p.draft ? [["human-approve", "Approve head", "success"]] : []),
+    ...(p.draft && p.agentActive === false ? [["ready-pr", "Mark ready", "success"]] : []),
+    p.labels.includes("hold") ? ["unhold", "Release hold"] : ["hold", "Hold", p.gate === "pending" ? "more" : undefined],
+    ["gate-pr", "Re-run gate", "more"],
+  ];
+}
+
+// What the person does next, as a verb.
+function verbOf(m, item) {
+  if (m.kind === "draft") return ["Mark ready", "var(--accent)"];
+  if (m.kind === "gate") return item.gate === "pending" ? ["Approve head", "var(--ok)"] : ["Unblock merge", "var(--bad)"];
+  if (m.kind === "attention") return item.labels.includes("agent:failed") ? ["Recover", "var(--bad)"] : ["Fix failure", "var(--bad)"];
+  if (item.labels.includes("architecture")) return ["Review", "var(--accent)"];
+  return {
+    "triage:agent": ["Approve for agent", "var(--teal)"],
+    "triage:grill": ["Grill", "var(--purple)"],
+    "triage:spec": ["Spec it", "var(--accent)"],
+    triage: ["Triage", "var(--gray)"],
+    spec: ["Approve spec", "var(--accent)"],
+    human: ["Build by hand", "var(--gray)"],
+  }[m.kind] || [m.kind, "var(--gray)"];
+}
+const verb = ([text, c]) => el("span", { class: "verb", style: `--c:${c}`, textContent: text });
+
+// Why the decision is the person's, in one line, for the thread's decision panel.
+function whyOf(m, item) {
+  if (m.kind === "attention") return item.labels.includes("agent:failed")
+    ? "The cloud agent gave up on this ticket. Retry it with a fresh budget, or grill it if the brief was unclear."
+    : "A factory workflow failed on this issue. Re-triage it once the cause is fixed.";
+  if (item.labels.includes("architecture")) return "The architecture scout posted candidates. Review them here and file the deepenings worth doing.";
+  return stageOf(m.kind)?.hint || "The factory waits for you.";
+}
+
+function threadChip(t) {
+  const b = el("button", { type: "button", class: "chip", title: `Part of #${t.number}: ${t.title}. Open the thread` }, el("span", { textContent: `in #${t.number} ${t.title}` }));
+  b.onclick = (e) => { e.stopPropagation(); openThread(t.number); };
+  return b;
+}
+function epicChip(n) {
+  const e = epicByNumber(n);
+  const b = el("button", { type: "button", class: "chip epic", title: `In epic #${n}${e ? `: ${e.title}` : ""}. Focus on this epic` }, el("span", { textContent: e ? e.title : `#${n}` }));
+  b.onclick = (ev) => { ev.stopPropagation(); showEpic(n); };
+  return b;
+}
+function owner(t) {
+  if (t.owner === "you") return badge("your move", "bad");
+  if (t.owner === "reporter") return badge("waiting on reporter", "warn");
+  return t.owner === "factory" ? badge("factory", "neutral", "bot") : null;
+}
+const ticketCount = (t) => t.tickets.length ? metaItem("branch", `${t.tickets.filter((x) => x.state !== "open").length}/${t.tickets.length} tickets`) : null;
+function checkSummary(p) {
+  const checks = p.checks.filter((c) => c.name);
+  if (!checks.length) return null;
+  const bad = checks.filter((c) => checkIcon(c.state) === "x").length;
+  const ok = checks.filter((c) => c.state === "success").length;
+  return el("span", { class: "item", title: checks.map((c) => `${c.name}: ${c.state || "pending"}`).join("\n") },
+    el("span", { html: ICON[bad ? "x" : ok === checks.length ? "check" : "pending"], style: "display:inline-flex" }), `${ok}/${checks.length} checks`);
+}
+
+// One decision waiting for a person: the verb, the item, its thread and the buttons.
+function moveRow(m, inThread = false) {
+  if (m.kind === "run") {
+    const r = state.failedRuns.find((x) => x.id === m.number);
+    return r && runCard(r);
+  }
+  const isPull = m.kind === "gate" || m.kind === "draft";
+  const item = isPull ? pullByNumber(m.number) : issueByNumber(m.number);
+  if (!item) return null;
+  const t = m.thread != null ? threadByNumber(m.thread) : null;
+  const [, color] = verbOf(m, item);
+  const meta = [];
+  if (t && t.number !== item.number && !inThread) meta.push(threadChip(t));
+  if (t?.epic && !inThread) meta.push(epicChip(t.epic));
+  if (isPull) meta.push(riskBadge(item), ...prMeta(item, true));
+  else meta.push(...issueMeta(item, true));
+  const extra = [];
+  if (m.kind === "draft") extra.push(el("div", { class: "gate-note", textContent: "Draft, but no agent session is running on its branch: the agent finished without marking it ready." }));
+  if (m.kind === "gate") {
+    const v = verdictRow(item);
+    if (v) extra.push(v);
+    if (item.gateText) extra.push(el("div", { class: "gate-note", textContent: item.gateText }));
+  }
+  const actions = isPull ? pullActions(item) : actionsFor(item);
+  // The verb is a label for scanning; when a button already says it, the label only repeats it.
+  const [text] = verbOf(m, item);
+  const said = actions.some(([, label, kind]) => label.toLowerCase().includes(text.toLowerCase()) && kind !== "more" && kind !== "danger");
+  return card(item, { color, right: said ? null : verb(verbOf(m, item)), meta, extra, open: t && !inThread ? t.number : null, actions });
+}
+
+function threadRow(t) {
+  const meta = t.step === "done" ? [] : [track(t.step)];
+  if (t.kind === "feature") meta.push(ticketCount(t));
+  if (t.blockedBy && t.state === "open") meta.push(badge(`blocked by ${t.blockedBy}`, "bad", "block"));
+  // Only what ships: syncs into the spec branch are noise at this level.
+  for (const p of t.pulls.filter((p) => p.state === "open" && !intoSpec(p))) meta.push(el("span", { class: "item" }, `PR #${p.number}`), checkSummary(p));
+  if (t.state === "open") meta.push(el("span", { class: "item", textContent: ago(t.updated) }));
+  else meta.push(closedAt(t));
+  return card(t, { color: STEPS[stepAt(t.step)][2], right: t.state === "open" ? owner(t) : closedBadge(t), meta, open: t.number });
+}
+
+// Your move, ranked by threads.mjs: ship, unstick, then shape; quickest, then oldest first.
+const GROUP_COPY = {
+  ship: ["Ship it", "Finished work waiting on you to merge", "var(--ok)"],
+  unstick: ["Unstick it", "The factory stopped and needs a hand", "var(--bad)"],
+  shape: ["Shape it", "Ideas to settle before the agent builds them", "var(--accent)"],
+};
+// [group, action, label, which decisions]: several of the same click, confirmed once. Approving a head is never batched: each one is a review.
+const BATCH = [
+  ["ship", "ready-pr", "Mark all ready", (d) => d.m.kind === "draft"],
+  ["unstick", "rerun-run", "Re-run all", (d) => d.m.kind === "run" && d.actions.length > 0],
+  ["unstick", "retry-agent", "Retry all", (d) => d.m.kind === "attention" && d.item.labels.includes("agent:failed")],
+  ["shape", "retriage", "Re-triage all", (d) => d.m.kind === "triage"],
+  ["shape", "approve-agent", "Approve all for agent", (d) => d.m.kind === "triage:agent" && !d.item.labels.includes("architecture") && d.item.criteria?.length > 0],
+];
+const minutes = (n) => (n < 60 ? `${n} min` : `${Math.round(n / 6) / 10} h`);
+
+// One decision, in the words and buttons every view of it shares.
+function describe(m) {
+  const key = `${m.kind}:${m.number}`;
+  if (m.kind === "run") {
+    const r = state.failedRuns?.find((x) => x.id === m.number);
+    if (!r) return null;
+    const what = runWhat(r);
+    return {
+      key, m, number: r.id, label: r.workflow, title: r.title === r.workflow ? what : r.title, url: r.url, open: null,
+      verb: ["Re-run", "var(--bad)"],
+      why: `${r.workflow} ${what} ${ago(r.at)}, ${r.event === "dynamic" ? "in an agent session" : `on ${r.event.replace(/_/g, " ")}`}.${r.rerunnable ? " Re-run its failed jobs; read the logs if it fails again." : " Re-run it from its pull request."}`,
+      meta: [], extra: [], links: [["Logs", r.url]],
+      actions: r.rerunnable ? [["rerun-run", "Re-run failed jobs", "primary"]] : [],
+    };
+  }
+  const isPull = m.kind === "gate" || m.kind === "draft";
+  const item = isPull ? pullByNumber(m.number) : issueByNumber(m.number);
+  if (!item) return null;
+  const t = m.thread != null ? threadByNumber(m.thread) : null;
+  const meta = [];
+  if (t && t.number !== item.number) meta.push(threadChip(t));
+  if (t?.epic) meta.push(epicChip(t.epic));
+  if (isPull) meta.push(riskBadge(item), el("span", { class: "item diff" }, el("span", { class: "add", textContent: `+${item.size.additions}` }), el("span", { class: "del", textContent: `−${item.size.deletions}` }), `· ${item.size.files} files`));
+  const blocked = m.kind === "gate" && item.gate === "failure";
+  const why = m.kind === "draft" ? "The agent finished without marking this draft ready. Mark it ready and the risk gate takes it from there."
+    : m.kind === "gate" ? (blocked ? "Changes were requested on this pull request: read them, then fix or answer them so it can merge." : item.gateText || shipNote(item))
+    : whyOf(m, item);
+  return {
+    key, m, item, number: item.number, label: `#${item.number}`, title: item.title, url: item.url, open: t ? t.number : null,
+    verb: verbOf(m, item), why, meta,
+    extra: m.kind === "gate" ? [verdictRow(item)].filter(Boolean) : [],
+    links: blocked ? [["Read the changes", item.url, "primary"]] : [],
+    actions: isPull ? pullActions(item) : actionsFor(item),
+  };
+}
+
+// The decisions in the order to take them: skipped ones last, ones just acted on hidden while the factory catches up.
+function queue() {
+  const now = Date.now();
+  const list = scopedMove().map(describe).filter((d) => d && !(now - (cleared.get(d.key) || 0) < CATCH_UP));
+  return [...list.filter((d) => !skipped.includes(d.key)), ...skipped.map((k) => list.find((d) => d.key === k)).filter(Boolean)];
+}
+
+function titleLink(d, cls) {
+  const a = el("a", { class: cls, href: d.url, target: "_blank", rel: "noopener", title: d.title }, el("span", { class: "num", textContent: d.label }), d.title);
+  if (d.open != null) a.onclick = (e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey) { e.preventDefault(); openThread(d.open); } };
+  return a;
+}
+
+// A row keeps one button (its main action, plain) and folds the rest into the menu.
+const primaryOf = (actions) => actions.find(([, , k, why]) => (k === "primary" || k === "success") && !why) || actions.find(([, , k, why]) => k !== "more" && k !== "danger" && !why);
+function barFor(d, compact) {
+  const done = () => { cleared.set(d.key, Date.now()); clearedCount += 1; render(); };
+  const mainLink = d.links.find(([, , k]) => k === "primary");
+  let actions = d.actions;
+  if (compact) {
+    const p = mainLink ? null : primaryOf(actions);
+    actions = actions.filter((a) => a === p || !a[3]).map((a) => (a === p ? [a[0], a[1], "", a[3]] : [a[0], a[1], a[2] === "danger" ? "danger" : "more"]));
+  }
+  const bar = actionBar(d.number, actions, done) || el("div", { class: "actions" });
+  const links = compact ? (mainLink ? [mainLink] : []) : d.links;
+  bar.prepend(...links.map(([text, href, kind]) => el("a", { class: `btn ${compact ? "" : kind || ""}`, href, target: "_blank", rel: "noopener", textContent: text })));
+  return bar;
+}
+
+function focusCard(d, canSkip) {
+  const enter = d.key !== lastFocusKey;
+  lastFocusKey = d.key;
+  const bar = barFor(d, false);
+  if (canSkip) {
+    const skip = el("button", { class: "btn ghost", textContent: "Skip", title: "Later: it moves to the end of the list (s)", "data-skip": "" });
+    skip.onclick = () => { skipped.splice(0, skipped.length, ...skipped.filter((k) => k !== d.key), d.key); render(); };
+    bar.insertBefore(skip, bar.querySelector(".spacer"));
+  }
+  return el("article", { class: `focus${enter ? " enter" : ""}`, style: `--c:${d.verb[1]}`, tabIndex: 0, "data-nav": "", "data-key": d.key, "aria-label": `Next: ${d.verb[0]} ${d.label} ${d.title}` },
+    el("div", { class: "head" },
+      verb(d.verb),
+      el("span", { class: "effort", textContent: `about ${minutes(d.m.minutes)}` }),
+      d.m.at ? idle(d.m.at) : null,
+      el("span", { class: "spacer" }),
+      d.url ? el("a", { class: "ext", href: d.url, target: "_blank", rel: "noopener", title: "Open on GitHub", "aria-label": "Open on GitHub", html: ICON.external }) : null),
+    titleLink(d, "title"),
+    el("p", { class: "why", textContent: d.why }),
+    d.meta.length ? el("div", { class: "meta" }, ...d.meta) : null,
+    ...d.extra,
+    bar);
+}
+
+function moveLine(d) {
+  return el("div", { class: "mrow", style: `--c:${d.verb[1]}`, tabIndex: 0, "data-nav": "", "data-key": d.key, title: d.why },
+    el("span", { class: "dot" }),
+    titleLink(d, "t"),
+    el("span", { class: "effort", textContent: `~${minutes(d.m.minutes)}` }),
+    el("span", { class: "idle" }, d.m.at ? idle(d.m.at) : null),
+    barFor(d, true));
+}
+
+async function runBatch(action, label, list, button) {
+  if (!(await ask(`${label}?`, list.map((d) => `• ${d.label} ${d.title}`).join("\n"), `${label} (${list.length})`))) return;
+  button.disabled = true;
+  let ok = 0;
+  for (const d of list) {
+    if ((await post(action, d.number)).ok) { ok += 1; cleared.set(d.key, Date.now()); }
+  }
+  button.disabled = false;
+  clearedCount += ok;
+  toast(ok === list.length ? `${label}: ${ok} done` : `${label}: ${ok} of ${list.length} done, the rest failed`, ok === list.length);
+  render();
+  setTimeout(load, 1500);
+}
+
+function groupBox(g, rows, all) {
+  if (!rows.length) return null;
+  const [title, hint, c] = GROUP_COPY[g];
+  const d = el("details", { class: "group", open: openGroups.has(g) });
+  d.addEventListener("toggle", () => (d.open ? openGroups.add(g) : openGroups.delete(g)));
+  const batches = BATCH.filter(([grp]) => grp === g).map(([, action, label, pick]) => {
+    const items = all.filter((x) => x.m.group === g && pick(x));
+    if (items.length < 2) return null;
+    const lock = state.foundations?.reasons?.[action] || "";
+    const b = el("button", { class: "btn", type: "button", textContent: `${label} (${items.length})`, disabled: Boolean(lock), title: lock || `One confirmation for all ${items.length}` });
+    b.onclick = (e) => { e.preventDefault(); e.stopPropagation(); runBatch(action, label, items, b); };
+    return b;
+  }).filter(Boolean);
+  d.append(
+    el("summary", {},
+      el("span", { html: ICON.chev, style: "display:inline-flex" }),
+      el("span", { class: "dot", style: `--c:${c}` }),
+      el("h3", { textContent: title }),
+      el("span", { class: "count", textContent: rows.length }),
+      el("span", { class: "hint", textContent: hint }),
+      el("span", { class: "tally", textContent: `about ${minutes(rows.reduce((n, x) => n + x.m.minutes, 0))}` }),
+      ...batches),
+    el("div", {}, ...rows.map(moveLine)));
+  return d;
+}
+
+// What the factory did without you: shipped, in review, being coded.
+function momentum() {
+  const hour = 3600000;
+  const recent = lastSeen && Date.now() - new Date(lastSeen) > hour;
+  const since = recent ? lastSeen : new Date(Date.now() - 24 * hour).toISOString();
+  const threads = scopedThreads();
+  const open = threads.filter((t) => t.step !== "done");
+  const shipped = threads.filter((t) => t.step === "done" && isDone(t) && (t.closedAt || "") > since).length;
+  const pulls = new Map(open.flatMap((t) => [...t.pulls, ...t.tickets.flatMap((x) => x.pulls)]).filter((p) => p.state === "open").map((p) => [p.number, p]));
+  const review = [...pulls.values()].filter((p) => !p.draft).length;
+  const coding = open.flatMap((t) => (t.tickets.length ? t.tickets : [t])).filter((x) => x.state === "open" && x.stage === "in-progress").length;
+  const stat = (n, text, to, title) => {
+    const b = el("button", { class: `stat${n ? "" : " zero"}`, type: "button", title }, el("b", { textContent: n }), el("span", { textContent: text }));
+    b.onclick = () => setLens(to);
+    return b;
+  };
+  return el("div", { class: "momentum" },
+    el("span", { textContent: recent ? `Since you last looked, ${ago(lastSeen)}:` : "In the last 24 hours:" }),
+    stat(shipped, "shipped", "shipped", "Tasks and features closed as done"),
+    stat(review, "in review", "flight", "Pull requests going through checks, reviews and the risk gate"),
+    stat(coding, "agent coding", "flight", "Tickets the cloud agent is working on"));
+}
+
+// Required foundations plus the factory connection: what still stands before the factory can build.
+const toSetUp = () => (state.foundations?.items || []).filter((i) => (i.required || i.name === "setup") && i.applies && !i.done).length;
+function setupFirst() {
+  const go = el("button", { class: "btn primary", type: "button", textContent: "Open Foundations" });
+  go.onclick = () => setLens("foundations");
+  const n = toSetUp();
+  return el("div", { class: "hero-empty" },
+    el("div", { class: "big", textContent: "🧱" }),
+    el("strong", { textContent: "Set up the factory first" }),
+    el("p", { textContent: `${n} ${n === 1 ? "step stands" : "steps stand"} before the factory can build. You can capture ideas meanwhile; specs and agent work wait.` }),
+    go);
+}
+function allClear() {
+  const building = scopedThreads().filter((t) => t.step !== "done").length;
+  const watch = el("button", { class: "btn", type: "button", textContent: "Watch them" });
+  watch.onclick = () => setLens("flight");
+  return el("div", { class: "hero-empty clear" },
+    el("span", { html: ICON.allclear, style: "display:inline-flex" }),
+    el("strong", { textContent: "All clear" }),
+    el("p", { textContent: building ? `Nothing waits for you. The factory is on ${building} ${building === 1 ? "thing" : "things"}.` : "Nothing waits for you and nothing is in flight. Start something new above." }),
+    building ? watch : null);
+}
+
+function renderMove(main) {
+  const list = queue();
+  main.append(momentum());
+  if (!list.length) return main.append(toSetUp() ? setupFirst() : allClear());
+  const [next, ...rest] = list;
+  const total = list.reduce((n, d) => n + d.m.minutes, 0);
+  const key = (k) => el("kbd", { textContent: k });
+  main.append(
+    el("div", { class: "plan" },
+      el("h2", { textContent: `${list.length} ${list.length === 1 ? "decision" : "decisions"}, about ${minutes(total)}` }),
+      clearedCount ? el("span", { class: "sub", textContent: `${clearedCount} cleared this session` }) : null,
+      el("span", { class: "keys" }, key("j"), " ", key("k"), " move · ", key("↵"), " do it", ...(rest.length ? [" · ", key("s"), " skip"] : []))),
+    focusCard(next, rest.length > 0));
+  const groups = Object.keys(GROUP_COPY).map((g) => groupBox(g, rest.filter((d) => d.m.group === g), list)).filter(Boolean);
+  if (groups.length) main.append(el("div", { class: "groups" }, ...groups));
+}
+
+// Closest to done first, your move before the factory's.
+const flightOrder = (a, b) => (b.owner === "you") - (a.owner === "you") || stepAt(b.step) - stepAt(a.step) || (b.updated || "").localeCompare(a.updated || "");
+
+const COLUMN_HINT = { idea: "Filed, waiting for triage", shape: "Being decided and specced", build: "The agent is coding", ship: "In review, about to merge" };
+function boardRow(t) {
+  const meta = [];
+  if (t.owner === "reporter") meta.push(badge("waiting on reporter", "warn"));
+  if (t.kind === "feature") meta.push(ticketCount(t));
+  if (t.blockedBy) meta.push(badge("blocked", "bad", "block"));
+  for (const p of t.pulls.filter((p) => p.state === "open" && !intoSpec(p))) meta.push(checkSummary(p));
+  if (t.epic) meta.push(epicChip(t.epic));
+  meta.push(el("span", { class: "item", textContent: ago(t.updated) }));
+  return el("article", { class: `brow${t.owner === "you" ? " yours" : ""}`, title: t.owner === "you" ? "Your move" : "" },
+    titleLink({ url: t.url, label: `#${t.number}`, title: t.title, open: t.number }, "t"),
+    el("div", { class: "meta" }, ...meta.filter(Boolean)));
+}
+
+function renderFlight(main) {
+  const open = scopedThreads().filter((t) => t.step !== "done");
+  if (!open.length) return main.append(hero("🌱", "Nothing in flight", "Start something new above: it becomes a thread once it is filed."));
+  main.append(el("div", { class: "board" }, ...STEPS.slice(0, 4).map(([key, name, c]) => {
+    const list = open.filter((t) => t.step === key).sort(flightOrder);
+    const yours = list.filter((t) => t.owner === "you").length;
+    return el("section", { class: "col", style: `--c:${c}`, "aria-label": `${name}: ${list.length}` },
+      el("header", {}, el("span", { class: "dot" }), el("h2", { textContent: name }), el("span", { class: "count", textContent: list.length }), yours ? el("span", { class: "waits", textContent: `${yours} on you` }) : null),
+      el("p", { textContent: COLUMN_HINT[key] }),
+      el("div", { class: "col-body" }, ...(list.length ? list.map(boardRow) : [el("div", { class: "col-empty", textContent: "Nothing here" })])));
+  })));
+}
+
+function dayOf(iso) {
+  const d = new Date(iso);
+  const days = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86400000);
+  return days === 0 ? "Today" : days === 1 ? "Yesterday" : d.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+}
+function shipRow(t) {
+  const at = t.closedAt ? new Date(t.closedAt) : null;
+  return el("div", { class: "srow" },
+    icon(isDone(t) ? "done" : "skip"),
+    titleLink({ url: t.url, label: `#${t.number}`, title: t.title, open: t.number }, "t"),
+    el("span", { class: "kind", textContent: t.kind === "feature" ? `feature · ${t.tickets.length} ${t.tickets.length === 1 ? "ticket" : "tickets"}` : isDone(t) ? "task" : closedLabel(t) }),
+    el("time", { dateTime: t.closedAt || "", title: at ? at.toLocaleString() : "", textContent: at ? (isDone(t) ? at.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : ago(t.closedAt)) : "" }));
+}
+
+function renderShipped(main) {
+  const done = scopedThreads().filter((t) => t.step === "done").sort((a, b) => (b.closedAt || "").localeCompare(a.closedAt || ""));
+  if (!done.length) return main.append(hero("📦", "Nothing shipped yet", "Merged work shows up here."));
+  const days = new Map();
+  for (const t of done.filter(isDone)) {
+    const k = t.closedAt ? dayOf(t.closedAt) : "Earlier";
+    (days.get(k) || days.set(k, []).get(k)).push(t);
+  }
+  for (const [day, list] of days) main.append(el("section", { class: "day" }, el("h3", {}, day, el("span", { textContent: `${list.length} shipped` })), el("div", { class: "tl" }, ...list.map(shipRow))));
+  const dropped = done.filter((x) => !isDone(x));
+  if (dropped.length) main.append(section("dropped", "Dropped", "Not planned or duplicate", "var(--gray)", dropped.length, el("div", { class: "tl" }, ...dropped.map(shipRow))));
+  if (state.closed?.issues.length >= state.closed?.limit) main.append(el("p", { class: "lede", textContent: `Showing the ${state.closed.limit} most recently closed issues.` }));
+}
+
+function renderSearch(main) {
+  const s = query.trim().toLowerCase().replace(/^#/, "");
+  const hits = (state.threads || []).filter((t) => numbersOf(t).some((n) => String(n) === s) || [t.title, ...t.tickets.map((x) => x.title)].some((x) => x.toLowerCase().includes(s)));
+  if (!hits.length) return main.append(el("div", { class: "empty" }, el("span", { textContent: `No thread matches ${query.trim()}.` }), Object.assign(el("button", { class: "linkbtn", textContent: "Clear" }), { onclick: () => setQuery("") })));
+  main.append(el("p", { class: "lede", textContent: `${hits.length} ${hits.length === 1 ? "thread" : "threads"}. Enter opens the first.` }), el("div", { class: "stack" }, ...hits.sort(flightOrder).map(threadRow)));
+}
+
+// What an open pull request waits on, in the order the factory works through it.
+function shipNote(p) {
+  if (!p) return "Waiting for the checks and the risk gate.";
+  const a = p.acceptance;
+  const max = state.factory?.maxFixRounds ?? 2;
+  if (p.draft) return "The agent is still writing it.";
+  if (p.agentActive) return a?.rounds ? `The agent is fixing review findings (round ${a.rounds} of ${max}).` : "The agent is still working on it.";
+  if (p.gate === "pending") return "High risk: waiting for a human to approve it.";
+  if (p.gate === "failure") return "Changes requested: the merge is blocked until they are addressed.";
+  if ((p.checks || []).some((c) => ["failure", "timed_out", "cancelled"].includes(c.state))) return "A check failed.";
+  if (a?.verdict === "reviewing") return "The acceptance review is checking it against the ticket.";
+  if (a?.verdict === "failure") return a.rounds >= max ? "Acceptance gaps and no fix rounds left: a human takes over." : "The acceptance review found gaps: the agent gets a fix round next.";
+  if (p.gate === "success") return `${p.risk === "low" ? "Low risk" : "Approved"}: merges on its own once its checks and reviews pass.`;
+  return "Waiting for the checks and the risk gate.";
+}
+
+// Who moves next on a thread nobody is waiting on you for.
+function nextNote(t) {
+  if (t.step === "done") return `Closed ${ago(t.closedAt)} as ${closedLabel(t)}.`;
+  if (t.owner === "reporter") return "Waiting for the reporter's answers.";
+  const open = t.pulls.filter((p) => p.state === "open");
+  if (t.step === "ship") return shipNote(open[0]);
+  if (t.tickets.length) {
+    const left = t.tickets.filter((x) => x.state === "open");
+    const busy = left.filter((x) => x.stage === "in-progress").length;
+    const parts = [busy && `${busy} ${busy === 1 ? "ticket" : "tickets"} building`, left.length - busy && `${left.length - busy} waiting for a slot or a blocker`].filter(Boolean);
+    return parts.length ? `${parts.join(", ")}.` : "Every ticket is done: the integration pull request comes next.";
+  }
+  return stageOf(t.stage)?.hint || "The factory is on it.";
+}
+
+function ticketList(t, acting = new Set()) {
+  const ul = el("ul", { class: "tickets" });
+  for (const x of t.tickets) {
+    const open = x.state === "open";
+    ul.append(el("li", { class: open ? "" : "closed" },
+      icon(ticketIcon(x)),
+      el("a", { href: x.url, target: "_blank", rel: "noopener", title: x.title }, el("span", { class: "num", textContent: `#${x.number} ` }), x.title),
+      open && x.labels.includes("agent:failed") ? badge("agent failed", "bad") : open && x.blockedBy ? badge("blocked", "bad") : open ? el("span", { class: "sub", textContent: stageOf(x.stage)?.title || x.stage }) : null));
+    for (const p of x.pulls) if (!acting.has(p.number)) ul.append(prLine(p));
+  }
+  // Syncs from the default branch and pull requests not linked to a ticket yet; those waiting on you are under Your move.
+  const other = t.pulls.filter((p) => intoSpec(p) && !acting.has(p.number)).sort((a, b) => (a.state === "open" ? 0 : 1) - (b.state === "open" ? 0 : 1));
+  if (other.length) ul.append(el("li", { class: "pr-head", textContent: "Other pull requests into the spec branch" }), ...other.map(prLine));
+  return ul;
+}
+function prLine(p) {
+  return el("li", { class: `pr-line${p.state === "open" ? "" : " closed"}` },
+    icon(p.state === "merged" ? "done" : p.state === "open" ? "open" : "skip"),
+    el("a", { href: p.url, target: "_blank", rel: "noopener", title: p.title, textContent: `PR #${p.number}${p.draft && p.state === "open" ? " (draft)" : ""}` }),
+    el("span", { class: "sub", textContent: p.title }),
+    p.state === "open" ? checkSummary(p) : el("span", { class: "sub", textContent: p.state }),
+    p.state === "open" ? verdictRow(p) : null);
+}
+
+function pullCard(p, actions) {
+  const extra = [];
+  const checks = p.checks.filter((c) => c.name);
+  if (checks.length && p.state === "open") extra.push(el("div", { class: "checks" }, ...checks.map((c) => el("span", { title: `${c.name}: ${c.state || "pending"}` }, el("span", { html: ICON[checkIcon(c.state)], style: "display:inline-flex" }), c.name))));
+  const v = verdictRow(p);
+  if (v) extra.push(v);
+  if (p.gateText && p.state === "open") extra.push(el("div", { class: "gate-note", textContent: p.gateText }));
+  return card(p, { color: p.state === "open" ? (p.gate === "success" ? "var(--ok)" : p.gate ? "var(--bad)" : "var(--warn)") : isDone(p) ? "var(--purple)" : "var(--gray)", right: p.state === "open" ? riskBadge(p) : closedBadge(p), meta: prMeta(p), extra, actions });
+}
+
+function renderThread(main, t) {
+  const back = el("button", { class: "btn ghost", title: "Back (Esc)" }, el("span", { html: ICON.back, style: "display:inline-flex" }), "Back");
+  back.onclick = closeThread;
+  // The heading is the thread's own issue: its meta and buttons sit under it, so it is never repeated as a card.
+  const mine = (state.move || []).filter((m) => m.thread === t.number);
+  const rootMove = mine.find((m) => m.number === t.number && !["gate", "draft", "run"].includes(m.kind));
+  const others = mine.filter((m) => m !== rootMove);
+  const acting = new Set(mine.map((m) => m.number));
+  const i = issueByNumber(t.number) || t;
+  const local = t.labels.includes("lane:local");
+  const buildHere = t.state === "open" && t.stage === "approved" && !local && t.tickets.some((x) => x.state === "open") ? [["build-local", "Build here", "primary"]] : [];
+  const meta = i.labels ? issueMeta(i, Boolean(rootMove)) : [];
+  if (t.branch) meta.unshift(metaItem("branch", el("span", { class: "mono", textContent: t.branch })));
+  const bar = actionBar(t.number, [...actionsFor(i), ...buildHere]);
+  main.append(el("div", { class: "thread-head" },
+    el("div", { class: "crumbs" }, back, badge(t.kind), t.epic ? epicChip(t.epic) : null, t.state === "open" ? owner(t) : closedBadge(t)),
+    el("h2", {}, el("a", { href: t.url, target: "_blank", rel: "noopener", title: "Open on GitHub" }, el("span", { class: "num", textContent: `#${t.number} ` }), t.title)),
+    meta.length ? el("div", { class: "meta" }, ...meta) : null,
+    stepper(t.step)));
+
+  if (rootMove) {
+    const [what, c] = verbOf(rootMove, i);
+    main.append(el("div", { class: "decision", style: `--c:${c}` },
+      el("div", { class: "decision-head" }, i.labels?.includes("architecture") ? "Review the architecture candidates" : what),
+      el("p", { textContent: whyOf(rootMove, i) }),
+      bar));
+  } else main.append(el("div", { class: "next" }, icon(t.step === "done" ? "done" : "bot"), el("span", { textContent: nextNote(t) }), bar));
+  if (others.length) main.append(section("t-move", rootMove ? "Also your move" : "Your move", "", "var(--bad)", others.length, el("div", { class: "stack" }, ...others.map((m) => moveRow(m, true)).filter(Boolean))));
+  if (t.tickets.length || t.pulls.some(intoSpec)) main.append(section("t-build", "Build", `${t.tickets.filter((x) => x.state !== "open").length}/${t.tickets.length} tickets done`, "var(--warn)", t.tickets.length, ticketList(t, acting)));
+  const rest = t.pulls.filter((p) => !acting.has(p.number) && !intoSpec(p));
+  if (rest.length) {
+    const ship = rest.sort((a, b) => (a.state === "open" ? 0 : 1) - (b.state === "open" ? 0 : 1));
+    main.append(section("t-ship", "Ship", t.kind === "feature" ? "The integration pull request into the default branch" : "", "var(--ok)", rest.length, el("div", { class: "stack" }, ...ship.map((p) => pullCard(p, pullActions(p))))));
+  }
+}
+
+// A repaint keeps the keyboard where it was.
+function render() {
+  const keep = document.activeElement?.dataset?.key;
+  draw();
+  if (keep) document.querySelector(`#main [data-key="${CSS.escape(keep)}"]`)?.focus({ preventScroll: true });
+}
+function draw() {
+  document.documentElement.style.setProperty("--hdr", `${document.querySelector("header").offsetHeight}px`);
+  const main = $("#main");
+  main.replaceChildren();
+  if (state.error) {
+    $("#live").className = "live err";
+    return main.append(el("div", { class: "error" }, el("strong", { textContent: "Could not load the factory." }), el("span", { textContent: state.error })));
+  }
+  renderHeader();
+  const t = focus != null ? threadByNumber(focus) : null;
+  if (focus != null && !t) focus = null;
+  $("#compose").hidden = Boolean(t || query.trim()) || lens === "foundations";
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", !t && x.dataset.lens === lens));
+  if (t) return renderThread(main, t);
+  if (query.trim()) return renderSearch(main);
+  ({ move: renderMove, flight: renderFlight, shipped: renderShipped, foundations: renderFoundations })[lens](main);
+  // An empty focused view must say so, or it reads as an idle factory.
+  const empty = lens !== "foundations" && !unscoped() && main.querySelector(".hero-empty");
+  if (empty) empty.append(el("p", {}, "Only the focused work is shown. ", Object.assign(el("button", { class: "linkbtn", textContent: "Show everything" }), { onclick: () => setScope({}) })));
+}
+
+function renderHeader() {
+  $("#repo").textContent = state.repo || "…";
+  if (state.repo) $("#repo").href = `https://github.com/${state.repo}`;
+  if (state.projectUrl) { $("#project").href = state.projectUrl; $("#project").hidden = false; }
+  const threads = scopedThreads();
+  const count = (id, n, alert, title = "") => { const c = $(id); c.textContent = n; c.classList.toggle("alert", alert); c.title = title; };
+  const moves = queue().length;
+  count("#c-move", moves, moves > 0, moves ? `${moves} waiting for you` : "");
+  count("#c-flight", threads.filter((t) => t.step !== "done").length, false);
+  const shipped = threads.filter((t) => t.step === "done").length;
+  count("#c-shipped", `${shipped}${state.closed && state.closed.issues.length >= state.closed.limit ? "+" : ""}`, false);
+  const gone = toSetUp();
+  count("#c-foundations", state.foundations ? gone : "·", gone > 0, gone ? `${gone} to set up` : "");
+  $("#t-foundations").hidden = !gone && lens !== "foundations";
+  $("#foundations").hidden = !state.foundations || gone > 0;
+  renderScope();
+  renderFactory();
+  tick();
+}
+
+// The options change only when epics or people do: rebuilding them on every
+// refresh would close a select the person has open.
+function fill(select, options, value) {
+  const key = JSON.stringify(options);
+  if (select.dataset.key !== key) {
+    select.replaceChildren(...options.map(([v, text]) => el("option", { value: v, textContent: text })));
+    select.dataset.key = key;
+  }
+  select.value = value ?? "";
+  select.classList.toggle("on", Boolean(value));
+}
+function renderScope() {
+  // Epic chips on cards set the epic; this pill only shows it and clears it.
+  const e = scope?.epic && epicByNumber(scope.epic);
+  const pill = $("#f-epic");
+  pill.hidden = !scope?.epic;
+  const label = scope?.epic ? `Epic: ${e ? e.title : `#${scope.epic}`}` : "";
+  if (pill.dataset.label !== label) {
+    pill.dataset.label = label;
+    pill.setAttribute("aria-label", `${label}. Stop focusing on it`);
+    pill.replaceChildren(el("span", { textContent: label }));
+    pill.insertAdjacentHTML("beforeend", ICON.close);
+  }
+  const others = [...new Set([...(state.threads || []).flatMap((t) => t.people || []), scope?.person].filter((p) => p && p !== "mine" && p !== state.viewer))].sort();
+  fill($("#f-person"), [["", "Everyone"], ["mine", state.viewer ? `Mine (@${state.viewer})` : "Mine"], ...others.map((p) => [p, `@${p}`])], scope?.person);
+}
+function setScope(next) {
+  scope = { epic: next.epic || null, person: next.person || null };
+  focus = null;
+  fetch(`${base}/api/scope`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(scope) }).catch(() => {});
+  render();
+  window.scrollTo({ top: 0 });
+}
+
+// A background load (quiet) never spins, keeps the last view on an error, and
+// does not repaint what did not change, nor under an open menu, a dialog or a text selection.
+// It returns false when it left the view as it was, so the caller tries again.
+const busy = () => Boolean(document.querySelector(".more.open") || $("#confirm").open || String(getSelection()));
+const same = (a, b) => JSON.stringify({ ...a, fetchedAt: 0 }) === JSON.stringify({ ...b, fetchedAt: 0 });
+async function load(fresh = false, quiet = false) {
+  const r = $("#refresh");
+  if (!quiet) { r.classList.add("spin"); r.setAttribute("aria-busy", "true"); }
+  // A click spins at least one turn, so a fast answer still shows it did something.
+  const turn = fresh && !quiet && new Promise((ok) => setTimeout(ok, 800));
+  let next;
+  try { next = await (await fetch(`${base}/api/state${fresh ? "?fresh=1" : ""}`)).json(); } catch (e) { next = { error: String(e) }; }
+  await turn;
+  if (!quiet) { r.classList.remove("spin"); r.removeAttribute("aria-busy"); }
+  if (quiet && state && !state.error && (next.error || busy())) return false;
+  if (quiet && state && same(state, next)) {
+    state.fetchedAt = next.fetchedAt;
+    tick();
+    return true;
+  }
+  state = next;
+  if (!landed && state.landing) { landed = true; lens = state.landing; }
+  if (!scope && !state.error) scope = { epic: epicByNumber(state.scope?.epic) ? state.scope.epic : null, person: state.scope?.person || null };
+  render();
+  return true;
+}
+
+// Every 10 s: one cheap call for when an issue or pull request last changed,
+// and a full (fresh) load only when that moved.
+let pulse = null;
+let pulsing = false;
+async function watchPulse() {
+  if (document.hidden || pulsing) return;
+  pulsing = true;
+  try {
+    const at = await fetch(`${base}/api/pulse`).then((r) => r.json()).then((b) => b.at).catch(() => null);
+    if (!at || at === pulse) return;
+    if (pulse === null || (await load(true, true))) pulse = at;
+  } finally {
+    pulsing = false;
+  }
+}
+
+function setLens(name) {
+  lens = name;
+  focus = null;
+  setQuery("");
+  window.scrollTo({ top: 0 });
+}
+function openThread(n) {
+  const t = threadFor(n);
+  if (!t) return toast(`#${n} is not part of an open or recently closed thread`, false);
+  focus = t.number;
+  render();
+  window.scrollTo({ top: 0 });
+}
+function closeThread() {
+  focus = null;
+  render();
+}
+function showEpic(n) {
+  setQuery("");
+  setScope({ ...scope, epic: n });
+}
+function setQuery(v) {
+  query = v;
+  if ($("#q").value !== v) $("#q").value = v;
+  $("#q-clear").hidden = !v;
+  if (state) render();
+}
+
+$("#refresh").innerHTML = ICON.refresh;
+$("#dispatch").innerHTML = ICON.play;
+$("#architecture").innerHTML = ICON.arch;
+$("#foundations").innerHTML = ICON.checklist;
+$("#foundations").onclick = () => setLens("foundations");
+$("#project").innerHTML = ICON.board;
+$("#search-icon").innerHTML = ICON.search;
+$("#search-icon").style.display = "inline-flex";
+$("#q-clear").innerHTML = ICON.close;
+document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => setLens(b.dataset.lens)));
+$("#f-epic").onclick = () => setScope({ ...scope, epic: null });
+$("#f-person").onchange = (e) => setScope({ ...scope, person: e.target.value || null });
+$("#fstat").onclick = () => setLens(state.foundations?.on === false && !state.factory?.paused ? "foundations" : "flight");
+$("#refresh").onclick = () => load(true);
+$("#dispatch").onclick = (e) => act("dispatch", 0, e.currentTarget);
+$("#architecture").onclick = (e) => act("architecture-local", 0, e.currentTarget);
+const idea = $("#idea");
+const ideaButtons = [$("#capture"), $("#grill-new")];
+const syncIdea = () => ideaButtons.forEach((b) => (b.disabled = !idea.value.trim()));
+async function submitIdea(action) {
+  if (idea.readOnly || !idea.value.trim()) return;
+  idea.readOnly = true; // one issue per submit, and no typing lost to the clear below
+  ideaButtons.forEach((b) => (b.disabled = true));
+  if (await act(action, 0, null, idea.value)) idea.value = "";
+  idea.readOnly = false;
+  syncIdea();
+}
+idea.addEventListener("input", syncIdea);
+idea.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); submitIdea("capture"); }
+  if (e.key === "Escape") { e.stopPropagation(); idea.blur(); }
+});
+ideaButtons.forEach((b) => (b.onclick = () => submitIdea(b.id)));
+$("#q-clear").onclick = () => { setQuery(""); $("#q").focus(); };
+const q = $("#q");
+q.addEventListener("input", () => { focus = null; setQuery(q.value); });
+q.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || !query.trim()) return;
+  e.preventDefault();
+  const n = Number(query.trim().replace(/^#/, ""));
+  const first = Number.isInteger(n) && n > 0 && threadFor(n) ? threadFor(n) : null;
+  const hit = first || $("#main .card");
+  if (first) openThread(n);
+  else if (hit) hit.querySelector(".title")?.click();
+});
+document.addEventListener("click", () => closeMenus());
+document.addEventListener("keydown", (e) => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  if (e.key === "Escape") {
+    closeMenus();
+    if (typing) { setQuery(""); $("#q").blur(); } else if (focus != null) closeThread();
+  }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "/") { e.preventDefault(); $("#q").focus(); }
+  if (e.key === "r") load(true);
+  if (e.key === "j" || e.key === "k") {
+    const nav = [...document.querySelectorAll("#main [data-nav]")].filter((n) => n.offsetParent);
+    if (!nav.length) return;
+    const i = nav.indexOf(document.activeElement);
+    nav[e.key === "j" ? Math.min(nav.length - 1, i + 1) : Math.max(0, i < 0 ? 0 : i - 1)].focus();
+    e.preventDefault();
+  }
+  if (e.key === "Enter" && document.activeElement?.dataset?.nav != null) {
+    e.preventDefault();
+    document.activeElement.querySelector(".actions > .btn:not(:disabled)")?.click();
+  }
+  if (e.key === "s") $("#main .focus [data-skip]")?.click();
+  const lensKey = { 1: "move", 2: "flight", 3: "shipped", 4: "foundations" }[e.key];
+  if (lensKey) setLens(lensKey);
+});
+const events = new EventSource(`${base}/api/events`);
+events.onmessage = async (e) => {
+  const m = JSON.parse(e.data);
+  if (m.lens) setLens(m.lens);
+  if (m.thread) pendingThread = m.thread;
+  if (m.refresh) await load();
+  if (pendingThread && state?.threads) { openThread(pendingThread); pendingThread = null; }
+};
+load();
+// Checks and workflow runs do not move the pulse: a cached full load each minute catches them.
+setInterval(() => load(false, true), 60000);
+setInterval(watchPulse, 10000);
+setInterval(tick, 15000);
+</script>
+</body>
+</html>
