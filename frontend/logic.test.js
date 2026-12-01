@@ -12,6 +12,8 @@ test("summary text pluralises", () => {
 });
 
 test("page title shows remaining count", () => {
+  assert.equal(pageTitle([]), "Todo");
+  assert.equal(pageTitle([{ done: false }, { done: false }]), "(2) Todo");
   assert.equal(pageTitle([{ done: false }, { done: true }, { done: false }]), "(2) Todo");
   assert.equal(pageTitle([{ done: true }]), "Todo");
 });
