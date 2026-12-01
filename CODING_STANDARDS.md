@@ -1,0 +1,36 @@
+# Coding standards
+
+Rules for the dependency-free Node Todo demo. Reviews cite rules by heading.
+`CONSTITUTION.md` takes precedence; module boundaries belong in `ARCHITECTURE.md`.
+
+## Tests
+
+- Every behavior change adds or updates a test next to the code (`*.test.js`).
+- Each new API endpoint has tests for the success case and at least one error case.
+- Each test creates its own data and passes in any order.
+
+## Backend API
+
+- Routes live under `/api/` and return JSON.
+- Errors return `{ "error": "<fixed message>" }` with the correct status: 400 invalid input, 404 missing resource, 405 wrong method. Internal messages and stack traces stay on the server.
+- Validate and trim request input before using it. Reject empty or wrong-typed values with 400.
+- New routes follow the existing REST shape (`/api/todos`, `/api/todos/:id`).
+
+## Frontend
+
+- Build DOM with `createElement` and `textContent`. Never put user data in `innerHTML`.
+- Interactive controls are accessible: buttons and inputs have visible text or an accessible label, and text and background colors keep a readable contrast (WCAG AA, 4.5:1).
+- Styling goes in `frontend/styles.css`; elements carry no inline `style` attributes.
+
+## Code style
+
+- Plain CommonJS for backend and shared code.
+- Use `const` by default, strict equality, and early returns over deep nesting.
+- Functions do one thing and are short enough to read without scrolling.
+- Comment only where the code is not self-explanatory. Delete dead and commented-out code.
+- Remove debugging output before committing; keep operational startup messages.
+
+## Security
+
+- User input reaches no `eval`, `Function` or shell execution.
+- Input validation stays at least as strict as before the change.
