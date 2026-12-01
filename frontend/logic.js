@@ -7,4 +7,9 @@ function summaryText(todos) {
   return n === 1 ? "1 item left" : `${n} items left`;
 }
 
-if (typeof module !== "undefined") module.exports = { remainingCount, summaryText };
+function pageTitle(todos) {
+  const n = remainingCount(todos);
+  return n === 0 ? "Todo" : `(${n}) Todo`;
+}
+
+if (typeof module !== "undefined") module.exports = { remainingCount, summaryText, pageTitle };
