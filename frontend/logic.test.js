@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { remainingCount, summaryText, loadTheme, saveTheme, toggleTheme } = require("./logic");
+const { remainingCount, summaryText, loadTheme, saveTheme, toggleTheme, themeLabel } = require("./logic");
 
 test("counts only incomplete todos", () => {
   assert.equal(remainingCount([{ done: true }, { done: false }, { done: false }]), 2);
@@ -40,4 +40,9 @@ test("loadTheme and saveTheme survive unavailable storage", () => {
 test("toggleTheme flips the mode", () => {
   assert.equal(toggleTheme("light"), "dark");
   assert.equal(toggleTheme("dark"), "light");
+});
+
+test("themeLabel names the current mode", () => {
+  assert.equal(themeLabel("light"), "Light mode");
+  assert.equal(themeLabel("dark"), "Dark mode");
 });

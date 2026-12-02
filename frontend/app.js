@@ -54,16 +54,26 @@ form.addEventListener("submit", async (event) => {
 refresh();
 
 const themeBtn = document.getElementById("theme-toggle");
-let theme = loadTheme(window.localStorage);
+
+function themeStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+let theme = loadTheme(themeStorage());
 
 function applyTheme() {
   document.documentElement.dataset.theme = theme;
-  themeBtn.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+  themeBtn.textContent = themeLabel(theme);
+  themeBtn.setAttribute("aria-pressed", String(theme === "dark"));
 }
 
 themeBtn.addEventListener("click", () => {
   theme = toggleTheme(theme);
-  saveTheme(window.localStorage, theme);
+  saveTheme(themeStorage(), theme);
   applyTheme();
 });
 

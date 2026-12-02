@@ -25,4 +25,8 @@ function toggleTheme(theme) {
   return theme === "dark" ? "light" : "dark";
 }
 
-if (typeof module !== "undefined") module.exports = { remainingCount, summaryText, loadTheme, saveTheme, toggleTheme };
+function themeLabel(theme) {
+  return theme === "dark" ? "Dark mode" : "Light mode";
+}
+
+if (typeof module !== "undefined") module.exports = { remainingCount, summaryText, loadTheme, saveTheme, toggleTheme, themeLabel };
