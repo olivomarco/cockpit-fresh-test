@@ -42,7 +42,7 @@ test("toggleTheme flips the mode", () => {
   assert.equal(toggleTheme("dark"), "light");
 });
 
-test("themeLabel names the current mode", () => {
-  assert.equal(themeLabel("light"), "Light mode");
-  assert.equal(themeLabel("dark"), "Dark mode");
+test("themeLabel names the current mode and the action", () => {
+  assert.equal(themeLabel("light"), "Light mode (switch to dark)");
+  assert.equal(themeLabel("dark"), "Dark mode (switch to light)");
 });

@@ -68,7 +68,6 @@ let theme = loadTheme(themeStorage());
 function applyTheme() {
   document.documentElement.dataset.theme = theme;
   themeBtn.textContent = themeLabel(theme);
-  themeBtn.setAttribute("aria-pressed", String(theme === "dark"));
 }
 
 themeBtn.addEventListener("click", () => {

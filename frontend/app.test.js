@@ -31,12 +31,12 @@ test("theme remains usable when accessing localStorage throws on startup", () =>
   const window = { get localStorage() { throw new Error("blocked"); } };
   const { button, root } = startApp(window);
   assert.equal(root.dataset.theme, "light");
-  assert.equal(button.textContent, "Light mode");
-  assert.equal(button["aria-pressed"], "false");
+  assert.equal(button.textContent, "Light mode (switch to dark)");
+  assert.equal(button["aria-pressed"], undefined);
   button.click();
   assert.equal(root.dataset.theme, "dark");
-  assert.equal(button.textContent, "Dark mode");
-  assert.equal(button["aria-pressed"], "true");
+  assert.equal(button.textContent, "Dark mode (switch to light)");
+  assert.equal(button["aria-pressed"], undefined);
 });
 
 test("theme updates if accessing localStorage becomes blocked after startup", () => {
@@ -48,13 +48,13 @@ test("theme updates if accessing localStorage becomes blocked after startup", ()
   } };
   const { button, root } = startApp(window);
   assert.equal(root.dataset.theme, "dark");
-  assert.equal(button.textContent, "Dark mode");
-  assert.equal(button["aria-pressed"], "true");
+  assert.equal(button.textContent, "Dark mode (switch to light)");
+  assert.equal(button["aria-pressed"], undefined);
   blocked = true;
   button.click();
   assert.equal(root.dataset.theme, "light");
-  assert.equal(button.textContent, "Light mode");
-  assert.equal(button["aria-pressed"], "false");
+  assert.equal(button.textContent, "Light mode (switch to dark)");
+  assert.equal(button["aria-pressed"], undefined);
 });
 
 test("theme choice persists across page loads", () => {
@@ -67,6 +67,6 @@ test("theme choice persists across page loads", () => {
   first.button.click();
   const second = startApp(window);
   assert.equal(second.root.dataset.theme, "dark");
-  assert.equal(second.button.textContent, "Dark mode");
-  assert.equal(second.button["aria-pressed"], "true");
+  assert.equal(second.button.textContent, "Dark mode (switch to light)");
+  assert.equal(second.button["aria-pressed"], undefined);
 });

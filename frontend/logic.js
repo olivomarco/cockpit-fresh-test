@@ -26,7 +26,7 @@ function toggleTheme(theme) {
 }
 
 function themeLabel(theme) {
-  return theme === "dark" ? "Dark mode" : "Light mode";
+  return theme === "dark" ? "Dark mode (switch to light)" : "Light mode (switch to dark)";
 }
 
 if (typeof module !== "undefined") module.exports = { remainingCount, summaryText, loadTheme, saveTheme, toggleTheme, themeLabel };
