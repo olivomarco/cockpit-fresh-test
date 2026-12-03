@@ -54,3 +54,7 @@ test("isFocusShortcut accepts / outside form fields only", () => {
   assert.equal(isFocusShortcut({ key: "/", ctrlKey: true, target: { tagName: "BODY" } }), false);
   assert.equal(isFocusShortcut({ key: "a", target: { tagName: "BODY" } }), false);
 });
+
+test("isFocusShortcut accepts / on a todo checkbox", () => {
+  assert.equal(isFocusShortcut({ key: "/", target: { tagName: "INPUT", type: "checkbox" } }), true);
+});

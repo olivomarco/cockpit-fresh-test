@@ -33,7 +33,8 @@ function isFocusShortcut(event) {
   if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return false;
   const t = event.target;
   if (!t) return true;
-  return !(t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+  if (t.isContentEditable || ["TEXTAREA", "SELECT"].includes(t.tagName)) return false;
+  return t.tagName !== "INPUT" || ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"].includes(t.type);
 }
 
 if (typeof module !== "undefined") module.exports = { remainingCount, summaryText, loadTheme, saveTheme, toggleTheme, themeLabel, isFocusShortcut };
