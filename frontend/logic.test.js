@@ -47,14 +47,26 @@ test("themeLabel names the current mode and the action", () => {
   assert.equal(themeLabel("dark"), "Dark mode (switch to light)");
 });
 
-test("isFocusShortcut accepts / outside form fields only", () => {
+test("isFocusShortcut excludes editable fields and modified keys", () => {
   assert.equal(isFocusShortcut({ key: "/", target: { tagName: "BODY" } }), true);
-  assert.equal(isFocusShortcut({ key: "/", target: { tagName: "INPUT" } }), false);
-  assert.equal(isFocusShortcut({ key: "/", target: { tagName: "DIV", isContentEditable: true } }), false);
-  assert.equal(isFocusShortcut({ key: "/", ctrlKey: true, target: { tagName: "BODY" } }), false);
+  for (const target of [
+    { tagName: "INPUT", type: "text" },
+    { tagName: "INPUT", type: "search" },
+    { tagName: "TEXTAREA" },
+    { tagName: "SELECT" },
+    { tagName: "DIV", isContentEditable: true },
+  ]) {
+    assert.equal(isFocusShortcut({ key: "/", target }), false);
+  }
+  for (const modifier of ["ctrlKey", "metaKey", "altKey"]) {
+    assert.equal(isFocusShortcut({ key: "/", [modifier]: true, target: { tagName: "BODY" } }), false);
+  }
   assert.equal(isFocusShortcut({ key: "a", target: { tagName: "BODY" } }), false);
 });
 
-test("isFocusShortcut accepts / on a todo checkbox", () => {
-  assert.equal(isFocusShortcut({ key: "/", target: { tagName: "INPUT", type: "checkbox" } }), true);
+test("isFocusShortcut accepts / on non-editable controls", () => {
+  for (const type of ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"]) {
+    assert.equal(isFocusShortcut({ key: "/", target: { tagName: "INPUT", type } }), true);
+  }
+  assert.equal(isFocusShortcut({ key: "/", target: { tagName: "BUTTON" } }), true);
 });
