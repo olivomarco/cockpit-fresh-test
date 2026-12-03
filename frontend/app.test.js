@@ -15,6 +15,7 @@ function startApp(window) {
   const document = {
     getElementById: (id) => elements[id],
     documentElement: { dataset: {} },
+    addEventListener(type, handler) { this[type] = handler; },
   };
   const context = vm.createContext({
     document,
@@ -24,7 +25,7 @@ function startApp(window) {
   for (const file of ["logic.js", "app.js"]) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, file), "utf8"), context);
   }
-  return { button: elements["theme-toggle"], root: document.documentElement };
+  return { document, input: elements["new-title"], button: elements["theme-toggle"], root: document.documentElement };
 }
 
 test("theme remains usable when accessing localStorage throws on startup", () => {
@@ -69,4 +70,12 @@ test("theme choice persists across page loads", () => {
   assert.equal(second.root.dataset.theme, "dark");
   assert.equal(second.button.textContent, "Dark mode (switch to light)");
   assert.equal(second.button["aria-pressed"], undefined);
+});
+
+test("pressing / anywhere focuses the new todo input", () => {
+  const { document, input } = startApp({ localStorage: null });
+  let focused = false, prevented = false;
+  input.focus = () => { focused = true; };
+  document.keydown({ key: "/", target: { tagName: "BODY" }, preventDefault() { prevented = true; } });
+  assert.ok(focused && prevented);
 });
