@@ -52,3 +52,28 @@ form.addEventListener("submit", async (event) => {
 });
 
 refresh();
+
+const themeBtn = document.getElementById("theme-toggle");
+
+function themeStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+let theme = loadTheme(themeStorage());
+
+function applyTheme() {
+  document.documentElement.dataset.theme = theme;
+  themeBtn.textContent = themeLabel(theme);
+}
+
+themeBtn.addEventListener("click", () => {
+  theme = toggleTheme(theme);
+  saveTheme(themeStorage(), theme);
+  applyTheme();
+});
+
+applyTheme();

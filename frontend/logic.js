@@ -7,4 +7,26 @@ function summaryText(todos) {
   return n === 1 ? "1 item left" : `${n} items left`;
 }
 
-if (typeof module !== "undefined") module.exports = { remainingCount, summaryText };
+function loadTheme(storage) {
+  try {
+    return storage.getItem("theme") === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
+function saveTheme(storage, theme) {
+  try {
+    storage.setItem("theme", theme);
+  } catch {}
+}
+
+function toggleTheme(theme) {
+  return theme === "dark" ? "light" : "dark";
+}
+
+function themeLabel(theme) {
+  return theme === "dark" ? "Dark mode (switch to light)" : "Light mode (switch to dark)";
+}
+
+if (typeof module !== "undefined") module.exports = { remainingCount, summaryText, loadTheme, saveTheme, toggleTheme, themeLabel };
