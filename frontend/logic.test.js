@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { remainingCount, summaryText, loadTheme, saveTheme, toggleTheme, themeLabel } = require("./logic");
+const { remainingCount, summaryText, pageTitle, loadTheme, saveTheme, toggleTheme, themeLabel } = require("./logic");
 
 test("counts only incomplete todos", () => {
   assert.equal(remainingCount([{ done: true }, { done: false }, { done: false }]), 2);
@@ -9,6 +9,13 @@ test("counts only incomplete todos", () => {
 test("summary text pluralises", () => {
   assert.equal(summaryText([{ done: false }]), "1 item left");
   assert.equal(summaryText([]), "0 items left");
+});
+
+test("page title shows remaining count", () => {
+  assert.equal(pageTitle([]), "My todos");
+  assert.equal(pageTitle([{ done: false }, { done: false }]), "(2) My todos");
+  assert.equal(pageTitle([{ done: false }, { done: true }, { done: false }]), "(2) My todos");
+  assert.equal(pageTitle([{ done: true }]), "My todos");
 });
 
 function fakeStorage(initial) {

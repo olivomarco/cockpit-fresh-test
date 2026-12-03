@@ -40,6 +40,7 @@ async function refresh() {
     }),
   );
   summaryEl.textContent = summaryText(todos);
+  document.title = pageTitle(todos);
 }
 
 form.addEventListener("submit", async (event) => {
