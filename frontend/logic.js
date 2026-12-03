@@ -9,7 +9,29 @@ function summaryText(todos) {
 
 function pageTitle(todos) {
   const n = remainingCount(todos);
-  return n === 0 ? "Todo" : `(${n}) Todo`;
+  return n === 0 ? "My todos" : `(${n}) My todos`;
 }
 
-if (typeof module !== "undefined") module.exports = { remainingCount, summaryText, pageTitle };
+function loadTheme(storage) {
+  try {
+    return storage.getItem("theme") === "dark" ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
+function saveTheme(storage, theme) {
+  try {
+    storage.setItem("theme", theme);
+  } catch {}
+}
+
+function toggleTheme(theme) {
+  return theme === "dark" ? "light" : "dark";
+}
+
+function themeLabel(theme) {
+  return theme === "dark" ? "Dark mode (switch to light)" : "Light mode (switch to dark)";
+}
+
+if (typeof module !== "undefined") module.exports = { remainingCount, summaryText, pageTitle, loadTheme, saveTheme, toggleTheme, themeLabel };

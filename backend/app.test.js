@@ -49,5 +49,7 @@ test("toggles and deletes a todo", async () => {
 test("serves the frontend", async () => {
   const res = await fetch(base + "/");
   assert.equal(res.status, 200);
-  assert.match(await res.text(), /<title>Todo/);
+  const html = await res.text();
+  assert.match(html, /<title>My todos<\/title>/);
+  assert.match(html, /<h1>My todos<\/h1>/);
 });
