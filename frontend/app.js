@@ -2,6 +2,7 @@ const listEl = document.getElementById("todo-list");
 const summaryEl = document.getElementById("summary");
 const form = document.getElementById("add-form");
 const input = document.getElementById("new-title");
+const shortcutEnabled = document.getElementById("shortcut-enabled");
 
 async function api(path, options) {
   const res = await fetch(path, {
@@ -52,6 +53,12 @@ form.addEventListener("submit", async (event) => {
 });
 
 refresh();
+
+document.addEventListener("keydown", (event) => {
+  if (!shortcutEnabled.checked || !isFocusShortcut(event)) return;
+  event.preventDefault();
+  input.focus();
+});
 
 const themeBtn = document.getElementById("theme-toggle");
 

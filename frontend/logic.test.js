@@ -1,6 +1,6 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { remainingCount, summaryText, loadTheme, saveTheme, toggleTheme, themeLabel } = require("./logic");
+const { remainingCount, summaryText, loadTheme, saveTheme, toggleTheme, themeLabel, isFocusShortcut } = require("./logic");
 
 test("counts only incomplete todos", () => {
   assert.equal(remainingCount([{ done: true }, { done: false }, { done: false }]), 2);
@@ -45,4 +45,28 @@ test("toggleTheme flips the mode", () => {
 test("themeLabel names the current mode and the action", () => {
   assert.equal(themeLabel("light"), "Light mode (switch to dark)");
   assert.equal(themeLabel("dark"), "Dark mode (switch to light)");
+});
+
+test("isFocusShortcut excludes editable fields and modified keys", () => {
+  assert.equal(isFocusShortcut({ key: "/", target: { tagName: "BODY" } }), true);
+  for (const target of [
+    { tagName: "INPUT", type: "text" },
+    { tagName: "INPUT", type: "search" },
+    { tagName: "TEXTAREA" },
+    { tagName: "SELECT" },
+    { tagName: "DIV", isContentEditable: true },
+  ]) {
+    assert.equal(isFocusShortcut({ key: "/", target }), false);
+  }
+  for (const modifier of ["ctrlKey", "metaKey", "altKey"]) {
+    assert.equal(isFocusShortcut({ key: "/", [modifier]: true, target: { tagName: "BODY" } }), false);
+  }
+  assert.equal(isFocusShortcut({ key: "a", target: { tagName: "BODY" } }), false);
+});
+
+test("isFocusShortcut accepts / on non-editable controls", () => {
+  for (const type of ["button", "checkbox", "color", "file", "image", "radio", "range", "reset", "submit"]) {
+    assert.equal(isFocusShortcut({ key: "/", target: { tagName: "INPUT", type } }), true);
+  }
+  assert.equal(isFocusShortcut({ key: "/", target: { tagName: "BUTTON" } }), true);
 });
